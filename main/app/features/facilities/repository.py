@@ -24,9 +24,7 @@ from django.conf import settings
 from app.common.constants import (
     NOT_PROVIDED, UNKNOWN_ADDRESS, UNKNOWN_DISTRICT, UNKNOWN_FACILITY, UNKNOWN_REGION,
 )
-from app.framework.datafiles.reader import read_columns
-from app.framework.datafiles.versioned_csv import VersionedCsvCache
-from app.framework.runtime.targets import CsvWarmupTarget
+from app.framework.datafiles.repository import CsvListRepository
 from app.framework.utils import NumberUtils
 
 from .transit import geo_key
@@ -68,66 +66,73 @@ def _address(row):
     return row[ADDR_ONE] or ' '.join(filter(None, names)) or UNKNOWN_ADDRESS
 
 
-def _load_snapshot():
-    rows = []
-    register_rows = 0
-    deleted = 0
-    closed = 0
-    unlinked = 0
-    for row in read_columns(FACILITY_FILE, COLUMNS):
-        register_rows += 1
-        if row[DEL_AT] == YES:
-            deleted += 1
-            continue
-        key = geo_key(row[FCLTY_NM], row[FCLTY_LA], row[FCLTY_LO])
-        if key is None:
-            unlinked += 1
-        if row[STATE_VALUE] and row[STATE_VALUE] != OPERATING:
-            closed += 1
-        rows.append(Facility(
-            id=f'facility-{len(rows)}',
-            geo_key=key,
-            name=row[FCLTY_NM] or UNKNOWN_FACILITY,
-            flag=row[FLAG_NM] or UNKNOWN_FLAG,
-            state=row[STATE_VALUE] or UNKNOWN_STATE,
-            region=row[CTPRVN_NM] or UNKNOWN_REGION,
-            # The management district is the one that agrees with the address.
-            district=row[MANAGE_SIGNGU_NM] or row[SIGNGU_NM] or UNKNOWN_DISTRICT,
-            emd=row[MANAGE_EMD_NM],
-            address=_address(row),
-            industry=row[INDUTY_NM] or UNKNOWN_INDUSTRY,
-            facility_type=row[FCLTY_TY_NM] or UNKNOWN_TYPE,
-            owner=row[POSESN_MBY_NM] or UNKNOWN_OWNER,
-            operation=row[OPER_STLE] or UNKNOWN_OPERATION,
-            indoor=row[NDOR_SDIV] or NOT_PROVIDED,
-            department=row[DEPT_NM] or NOT_PROVIDED,
-            phone=row[FCLTY_TEL] or row[DEPT_TEL] or NOT_PROVIDED,
-            area=NumberUtils.to_int(row[AR_CO]),
-            capacity=NumberUtils.to_int(row[ACMD_CO]),
-            homepage=row[HMPG_URL],
-            national=row[NATION_AT] == YES,
-        ))
-    report = {
-        'register_rows': register_rows,
-        'facilities': len(rows),
-        'deleted': deleted,
-        'closed': closed,
-        'unlinked': unlinked,
-        'source': FACILITY_FILE,
-    }
-    return rows, report
+class FacilityRepository(CsvListRepository):
+    """삭제된 행을 뺀 시설 목록."""
+
+    filename = FACILITY_FILE
+    columns = COLUMNS
+    key = 'facilities'
+    label = '시설 현황'
+
+    def load(self):
+        rows = []
+        register_rows = 0
+        deleted = 0
+        closed = 0
+        unlinked = 0
+        for row in self.read_rows():
+            register_rows += 1
+            if row[DEL_AT] == YES:
+                deleted += 1
+                continue
+            key = geo_key(row[FCLTY_NM], row[FCLTY_LA], row[FCLTY_LO])
+            if key is None:
+                unlinked += 1
+            if row[STATE_VALUE] and row[STATE_VALUE] != OPERATING:
+                closed += 1
+            rows.append(Facility(
+                id=f'facility-{len(rows)}',
+                geo_key=key,
+                name=row[FCLTY_NM] or UNKNOWN_FACILITY,
+                flag=row[FLAG_NM] or UNKNOWN_FLAG,
+                state=row[STATE_VALUE] or UNKNOWN_STATE,
+                region=row[CTPRVN_NM] or UNKNOWN_REGION,
+                # The management district is the one that agrees with the address.
+                district=row[MANAGE_SIGNGU_NM] or row[SIGNGU_NM] or UNKNOWN_DISTRICT,
+                emd=row[MANAGE_EMD_NM],
+                address=_address(row),
+                industry=row[INDUTY_NM] or UNKNOWN_INDUSTRY,
+                facility_type=row[FCLTY_TY_NM] or UNKNOWN_TYPE,
+                owner=row[POSESN_MBY_NM] or UNKNOWN_OWNER,
+                operation=row[OPER_STLE] or UNKNOWN_OPERATION,
+                indoor=row[NDOR_SDIV] or NOT_PROVIDED,
+                department=row[DEPT_NM] or NOT_PROVIDED,
+                phone=row[FCLTY_TEL] or row[DEPT_TEL] or NOT_PROVIDED,
+                area=NumberUtils.to_int(row[AR_CO]),
+                capacity=NumberUtils.to_int(row[ACMD_CO]),
+                homepage=row[HMPG_URL],
+                national=row[NATION_AT] == YES,
+            ))
+        report = {
+            'register_rows': register_rows,
+            'facilities': len(rows),
+            'deleted': deleted,
+            'closed': closed,
+            'unlinked': unlinked,
+            'source': self.filename,
+        }
+        return rows, report
 
 
-# 시설 CSV 세대별로 프로세스 내부 목록을 한 번만 만든다.
-_snapshot_cache = VersionedCsvCache(FACILITY_FILE, _load_snapshot)
-WARMUP_TARGET = CsvWarmupTarget.from_cache('facilities', '시설 현황', _snapshot_cache)
+_repository = FacilityRepository()
+WARMUP_TARGET = _repository.warmup_target()
 
 
 def facilities():
     """Every facility the register does not flag as deleted, closed ones included."""
-    return _snapshot_cache.get()[0]
+    return _repository.rows()
 
 
 def load_report():
     """Row accounting shown with the results so the page states its own coverage."""
-    return _snapshot_cache.get()[1]
+    return _repository.report()

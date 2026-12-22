@@ -151,8 +151,8 @@ class DashboardRepositoryTests(SimpleTestCase):
             '수영', '900', '2025', '03', '4')
 
     def _load(self, rows):
-        repository._usage_cache.clear()
-        self.addCleanup(repository._usage_cache.clear)
+        repository._repository.clear()
+        self.addCleanup(repository._repository.clear)
         with tempfile.TemporaryDirectory() as directory:
             with (Path(directory) / repository.USAGE_FILE).open('w', encoding='utf-8-sig', newline='') as handle:
                 writer = csv.writer(handle)

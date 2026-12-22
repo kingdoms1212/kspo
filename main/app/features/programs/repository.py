@@ -18,9 +18,7 @@ from app.common.constants import (
     NOT_PROVIDED, UNKNOWN_ADDRESS, UNKNOWN_DISTRICT, UNKNOWN_FACILITY, UNKNOWN_REGION, UNKNOWN_SPORT,
 )
 from app.common.identity import facility_key
-from app.framework.datafiles.reader import read_columns
-from app.framework.datafiles.versioned_csv import VersionedCsvCache
-from app.framework.runtime.targets import CsvWarmupTarget
+from app.framework.datafiles.repository import CsvListRepository
 from app.framework.utils import DateUtils, NumberUtils, TextUtils
 
 PROGRAM_FILE = settings.DATA_FILES['programs']
@@ -52,66 +50,74 @@ def _walk(row):
     """Nearest of the five ranked stops; the register ranks by distance, not walk time."""
     return nearest_stop_minutes([NumberUtils.to_int(row[column]) for column in WALK])
 
-def _load_snapshot():
-    seen = set()
-    records = []
-    facilities = set()
-    register_rows = 0
-    duplicates = 0
-    for row in read_columns(PROGRAM_FILE, COLUMNS):
-        register_rows += 1
-        if row in seen:
-            duplicates += 1
-            continue
-        seen.add(row)
-        key = facility_key(row[CTPRVN_CD], row[SIGNGU_CD], row[FCLTY_NM], row[FCLTY_ADDR])
-        if key is not None:
-            facilities.add(key)
-        walk = _walk(row)
-        record = Program(
-            id=f'program-{len(records)}',
-            facility=row[FCLTY_NM] or UNKNOWN_FACILITY,
-            region=row[CTPRVN_NM] or UNKNOWN_REGION,
-            district=row[SIGNGU_NM] or UNKNOWN_DISTRICT,
-            address=row[FCLTY_ADDR] or UNKNOWN_ADDRESS,
-            phone=row[FCLTY_TEL_NO] or NOT_PROVIDED,
-            facility_type=row[INDUTY_NM] or UNKNOWN_FACILITY_TYPE,
-            name=row[PROGRM_NM] or '강좌명 미제공',
-            # The register's own programme type is free text and blank on a third
-            # of the rows; the facility industry code fills in without inventing one.
-            sport=row[PROGRM_TY_NM] or row[INDUTY_NM] or UNKNOWN_SPORT,
-            target=TextUtils.strip_markup(row[PROGRM_TRGET_NM]) or '대상 미제공',
-            weekday=row[WKDAY_NM] or '요일 미제공',
-            time=row[TIZN] or '시간 미제공',
-            period=_period(row),
-            capacity=NumberUtils.to_int(row[RCRIT_CO]),
-            fee=NumberUtils.to_int(row[PRC]),
-            fee_unit=row[PRC_TY_NM] or '단위 미확인',
-            homepage=row[HMPG_URL],
-            walk_minutes=round(walk) if walk is not None else None,
-            stop=row[STOP_NM] or '',
-        )
-        records.append(record)
-    report = {
-        'register_rows': register_rows,
-        'programs': len(records),
-        'duplicates': duplicates,
-        'facilities': len(facilities),
-        'source': PROGRAM_FILE,
-    }
-    return records, report
+
+class ProgramRepository(CsvListRepository):
+    """중복을 제거한 강좌 목록."""
+
+    filename = PROGRAM_FILE
+    columns = COLUMNS
+    key = 'programs'
+    label = '프로그램 현황'
+
+    def load(self):
+        seen = set()
+        records = []
+        facilities = set()
+        register_rows = 0
+        duplicates = 0
+        for row in self.read_rows():
+            register_rows += 1
+            if row in seen:
+                duplicates += 1
+                continue
+            seen.add(row)
+            key = facility_key(row[CTPRVN_CD], row[SIGNGU_CD], row[FCLTY_NM], row[FCLTY_ADDR])
+            if key is not None:
+                facilities.add(key)
+            walk = _walk(row)
+            record = Program(
+                id=f'program-{len(records)}',
+                facility=row[FCLTY_NM] or UNKNOWN_FACILITY,
+                region=row[CTPRVN_NM] or UNKNOWN_REGION,
+                district=row[SIGNGU_NM] or UNKNOWN_DISTRICT,
+                address=row[FCLTY_ADDR] or UNKNOWN_ADDRESS,
+                phone=row[FCLTY_TEL_NO] or NOT_PROVIDED,
+                facility_type=row[INDUTY_NM] or UNKNOWN_FACILITY_TYPE,
+                name=row[PROGRM_NM] or '강좌명 미제공',
+                # The register's own programme type is free text and blank on a third
+                # of the rows; the facility industry code fills in without inventing one.
+                sport=row[PROGRM_TY_NM] or row[INDUTY_NM] or UNKNOWN_SPORT,
+                target=TextUtils.strip_markup(row[PROGRM_TRGET_NM]) or '대상 미제공',
+                weekday=row[WKDAY_NM] or '요일 미제공',
+                time=row[TIZN] or '시간 미제공',
+                period=_period(row),
+                capacity=NumberUtils.to_int(row[RCRIT_CO]),
+                fee=NumberUtils.to_int(row[PRC]),
+                fee_unit=row[PRC_TY_NM] or '단위 미확인',
+                homepage=row[HMPG_URL],
+                walk_minutes=round(walk) if walk is not None else None,
+                stop=row[STOP_NM] or '',
+            )
+            records.append(record)
+        report = {
+            'register_rows': register_rows,
+            'programs': len(records),
+            'duplicates': duplicates,
+            'facilities': len(facilities),
+            'source': self.filename,
+        }
+        return records, report
 
 
-# 각 웹 프로세스가 manifest 세대 변경을 직접 감지한다.
-_snapshot_cache = VersionedCsvCache(PROGRAM_FILE, _load_snapshot)
-WARMUP_TARGET = CsvWarmupTarget.from_cache('programs', '프로그램 현황', _snapshot_cache)
+_repository = ProgramRepository()
+WARMUP_TARGET = _repository.warmup_target()
 
 
 def programs():
     """Every distinct offering in the register, not a leading slice of the file."""
-    return _snapshot_cache.get()[0]
+    return _repository.rows()
 
 
 def load_report():
     """Row accounting shown with the results so the page states its own coverage."""
-    return _snapshot_cache.get()[1]
+    return _repository.report()

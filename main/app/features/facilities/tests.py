@@ -43,8 +43,8 @@ class FacilityRepositoryTests(SimpleTestCase):
             'https://example.test', '실내', '', '1200', 'N', '37.5518979', '127.0207528', 'N')
 
     def _load(self, rows):
-        repository._snapshot_cache.clear()
-        self.addCleanup(repository._snapshot_cache.clear)
+        repository._repository.clear()
+        self.addCleanup(repository._repository.clear)
         with tempfile.TemporaryDirectory() as directory:
             with (Path(directory) / repository.FACILITY_FILE).open('w', encoding='utf-8-sig', newline='') as handle:
                 writer = csv.writer(handle)
@@ -343,13 +343,13 @@ class FacilityTransitTests(SimpleTestCase):
 
     def test_a_read_failure_reports_instead_of_raising(self):
         """[SG001] - 1.6M행을 흘려 읽는 중 실패해도 상세 화면이 500으로 끊기지 않는다."""
-        with patch('app.features.facilities.transit.columns_present', return_value=True),              patch('app.features.facilities.transit.read_columns', side_effect=OSError('locked')),              patch('app.features.facilities.services.repository.facilities', return_value=[]):
+        with patch('app.features.facilities.transit._repository.has_columns', return_value=True),              patch('app.features.facilities.transit._repository.read_rows', side_effect=OSError('locked')),              patch('app.features.facilities.services.repository.facilities', return_value=[]):
             result = services.facility_transit(facility())
         self.assertEqual(result['reason'], transit.REASON_SOURCE)
         self.assertEqual(result['error'], transit.MISSING_SOURCE)
 
     def test_a_facility_without_a_position_reports_without_reading_the_file(self):
-        with patch('app.features.facilities.transit._index') as index,              patch('app.features.facilities.services.repository.facilities', return_value=[]):
+        with patch('app.features.facilities.transit._repository.index') as index,              patch('app.features.facilities.services.repository.facilities', return_value=[]):
             result = services.facility_transit(facility(geo_key=None))
         index.assert_not_called()
         self.assertEqual(result['error'], transit.NO_POSITION)

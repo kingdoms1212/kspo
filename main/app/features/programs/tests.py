@@ -159,8 +159,8 @@ class ProgramRepositoryTests(SimpleTestCase):
             '25', '49500.00000', '', 'https://example.test', '금호역', '600', '120', '', '', '')
 
     def _load(self, rows):
-        repository._snapshot_cache.clear()
-        self.addCleanup(repository._snapshot_cache.clear)
+        repository._repository.clear()
+        self.addCleanup(repository._repository.clear)
         with tempfile.TemporaryDirectory() as directory:
             with (Path(directory) / repository.PROGRAM_FILE).open('w', encoding='utf-8-sig', newline='') as handle:
                 writer = csv.writer(handle)

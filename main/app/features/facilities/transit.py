@@ -20,8 +20,7 @@ import heapq
 from django.conf import settings
 
 from app.common.constants import NOT_PROVIDED
-from app.framework.datafiles.reader import columns_present, data_path, read_columns
-from app.framework.datafiles.versioned_csv import VersionedCsvCache
+from app.framework.datafiles.repository import CsvRepository
 from app.framework.utils import TextUtils
 
 TRANSIT_FILE = settings.DATA_FILES['transit']
@@ -85,62 +84,60 @@ def _distance(value):
         return FAR
 
 
-def _load_index(wanted):
-    """Nearest stops per facility, keyed by position.
+class TransitRepository(CsvRepository):
+    """시설 좌표별 가까운 정류장. 자료가 커서 사전 적재하지 않는다."""
 
-    `wanted` is the set of facility keys the register actually holds, passed in
-    so the index skips rows for sites the screen can never show.
-    """
-    # [SG001] - 시설 현황 데이터 예외처리 보완
-    # 열 구조가 바뀌면 read_columns는 조용히 빈 결과를 낸다. 미리 확인해 두면
-    # '자료를 읽을 수 없음'과 '이 시설에 기록이 없음'이 섞이지 않는다.
-    if not columns_present(TRANSIT_FILE, COLUMNS):
-        return None
-    index = {}
-    try:
-        _fill(index, wanted)
-    except (OSError, UnicodeError, csv.Error):
-        # [SG001] - 읽다 만 색인은 쓸 수 없다. 반쯤 채워진 결과를 정상처럼
-        # 돌려주면 수록된 시설조차 '기록 없음'으로 보인다.
-        return None
-    return index
+    filename = TRANSIT_FILE
+    columns = COLUMNS
+
+    def index(self, wanted):
+        """CSV 세대와 시설 좌표 집합이 같을 때만 재사용한다. 원본이 없으면 None."""
+        return self.get(wanted) if self.file_exists() else None
+
+    def load(self, wanted):
+        """Nearest stops per facility, keyed by position.
+
+        `wanted` is the set of facility keys the register actually holds, passed in
+        so the index skips rows for sites the screen can never show.
+        """
+        # [SG001] - 시설 현황 데이터 예외처리 보완
+        # 열 구조가 바뀌면 read_columns는 조용히 빈 결과를 낸다. 미리 확인해 두면
+        # '자료를 읽을 수 없음'과 '이 시설에 기록이 없음'이 섞이지 않는다.
+        if not self.has_columns():
+            return None
+        index = {}
+        try:
+            self._fill(index, wanted)
+        except (OSError, UnicodeError, csv.Error):
+            # [SG001] - 읽다 만 색인은 쓸 수 없다. 반쯤 채워진 결과를 정상처럼
+            # 돌려주면 수록된 시설조차 '기록 없음'으로 보인다.
+            return None
+        return index
+
+    def _fill(self, index, wanted):
+        """[SG001] - 시설 현황 데이터 예외처리 보완 : 실제 적재. 실패는 호출부가 잡는다."""
+        for row in self.read_rows():
+            key = geo_key(row[NM], row[LA], row[LO])
+            if key is None or key not in wanted:
+                continue
+            record = index.get(key)
+            if record is None:
+                index[key] = record = [0, 0, []]
+            if row[MODE] == SUBWAY:
+                record[1] += 1
+            else:
+                record[0] += 1
+            # A bounded max-heap keeps the nearest KEEP without holding 1.6M rows.
+            entry = (-_distance(row[STRT_DSTNC]), row[MODE], row[STOP_NM],
+                     row[WLKG_DSTNC], row[STRT_DSTNC], _seconds(row[WLKG_TIME]))
+            stops = record[2]
+            if len(stops) < KEEP:
+                heapq.heappush(stops, entry)
+            elif entry[0] > stops[0][0]:
+                heapq.heapreplace(stops, entry)
 
 
-# 교통 CSV 세대와 시설 좌표 집합이 같을 때만 색인을 재사용한다.
-_index_cache = VersionedCsvCache(TRANSIT_FILE, _load_index)
-
-
-def _index(wanted):
-    # 최초 적재에서 원본이 없으면 기존 오류 사유 형식을 그대로 반환한다.
-    if not data_path(TRANSIT_FILE).exists():
-        return None
-    return _index_cache.get(wanted)
-
-
-_index.cache_clear = _index_cache.clear
-
-
-def _fill(index, wanted):
-    """[SG001] - 시설 현황 데이터 예외처리 보완 : 실제 적재. 실패는 호출부가 잡는다."""
-    for row in read_columns(TRANSIT_FILE, COLUMNS):
-        key = geo_key(row[NM], row[LA], row[LO])
-        if key is None or key not in wanted:
-            continue
-        record = index.get(key)
-        if record is None:
-            index[key] = record = [0, 0, []]
-        if row[MODE] == SUBWAY:
-            record[1] += 1
-        else:
-            record[0] += 1
-        # A bounded max-heap keeps the nearest KEEP without holding 1.6M rows.
-        entry = (-_distance(row[STRT_DSTNC]), row[MODE], row[STOP_NM],
-                 row[WLKG_DSTNC], row[STRT_DSTNC], _seconds(row[WLKG_TIME]))
-        stops = record[2]
-        if len(stops) < KEEP:
-            heapq.heappush(stops, entry)
-        elif entry[0] > stops[0][0]:
-            heapq.heapreplace(stops, entry)
+_repository = TransitRepository()
 
 
 def stops_for(facility, wanted):
@@ -153,7 +150,7 @@ def stops_for(facility, wanted):
     # [SG001] 좌표가 없으면 색인이 필요 없다. 먼저 걸러 1.6M행 적재를 건너뛴다.
     if facility.geo_key is None:
         return _result(error=NO_POSITION, reason=REASON_NO_POSITION)
-    index = _index(wanted)
+    index = _repository.index(wanted)
     if index is None:
         return _result(error=MISSING_SOURCE, reason=REASON_SOURCE)
     listed = len(index)
@@ -193,4 +190,4 @@ def _result(stops=(), bus=0, subway=0, error='', reason='', listed=0):
 
 
 def cache_clear():
-    _index.cache_clear()
+    _repository.clear()

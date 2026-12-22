@@ -12,9 +12,7 @@ from django.conf import settings
 
 from app.common.constants import UNKNOWN_DISTRICT, UNKNOWN_REGION, UNKNOWN_SPORT
 from app.common.regions import SERVICE_REGION
-from app.framework.datafiles.reader import read_columns
-from app.framework.datafiles.versioned_csv import VersionedCsvCache
-from app.framework.runtime.targets import CsvWarmupTarget
+from app.framework.datafiles.repository import CsvRepository
 from app.framework.utils import DateUtils, NumberUtils, TextUtils
 from app.framework.utils.date_utils import UNKNOWN_MONTH
 
@@ -40,65 +38,6 @@ def _area():
             'months': set(), 'sports': Counter(), 'sport_details': {}}
 
 
-def _load_usage_snapshot():
-    """One pass over the ledger, aggregated per district.
-
-    District keys are disjoint, so a region total is the sum of its districts
-    and no facility or course is counted twice across regions.
-    """
-    areas = {}
-    months = set()
-    ledger_rows = 0
-    unidentified = 0
-    for row in read_columns(USAGE_FILE, COLUMNS):
-        if row[CTPRVN_NM].strip() not in SERVICE_REGION.source_name_aliases:
-            continue
-        row = list(row)
-        row[CTPRVN_NM] = SERVICE_REGION.display_name
-        ledger_rows += 1
-        key = usage_key(row)
-        if key is None:
-            unidentified += 1
-            continue
-        area = areas.get((row[CTPRVN_NM], row[SIGNGU_NM]))
-        if area is None:
-            areas[(row[CTPRVN_NM], row[SIGNGU_NM])] = area = _area()
-        area['facilities'].add(key)
-        course_key = (*key, row[COURSE_NO])
-        area['courses'].add(course_key)
-        sport_name = row[ITEM_NM] or UNKNOWN_SPORT
-        sport = area['sport_details'].setdefault(
-            sport_name, {'facilities': set(), 'courses': set(), 'requests': None})
-        sport['facilities'].add(key)
-        sport['courses'].add(course_key)
-        month = DateUtils.course_month(row[ESTBL_YEAR], row[ESTBL_MT])
-        if month != UNKNOWN_MONTH:
-            area['months'].add(month)
-            months.add(month)
-        requested = NumberUtils.to_int(row[REQST_CO])
-        if requested is not None:
-            area['requests'] = (area['requests'] or 0) + requested
-            area['sports'][sport_name] += requested
-            sport['requests'] = (sport['requests'] or 0) + requested
-    return {
-        'areas': [_finish(region, district, area)
-                  for (region, district), area in sorted(areas.items())],
-        'months': sorted(months),
-        'ledger_rows': ledger_rows,
-        'unidentified': unidentified,
-        'source': USAGE_FILE,
-    }
-
-
-# 배치 실행으로 CSV 세대가 바뀌면 이 프로세스의 집계를 다시 만든다.
-_usage_cache = VersionedCsvCache(USAGE_FILE, _load_usage_snapshot)
-WARMUP_TARGET = CsvWarmupTarget.from_cache('usage', '이용현황', _usage_cache)
-
-
-def usage_snapshot():
-    return _usage_cache.get()
-
-
 def _finish(region, district, area):
     observed = sorted(area['months'])
     return {
@@ -118,3 +57,69 @@ def _finish(region, district, area):
         'first_month': observed[0] if observed else '',
         'last_month': observed[-1] if observed else '',
     }
+
+
+class UsageRepository(CsvRepository):
+    """시군구별 이용현황 집계."""
+
+    filename = USAGE_FILE
+    columns = COLUMNS
+    key = 'usage'
+    label = '이용현황'
+
+    def load(self):
+        """One pass over the ledger, aggregated per district.
+
+        District keys are disjoint, so a region total is the sum of its districts
+        and no facility or course is counted twice across regions.
+        """
+        areas = {}
+        months = set()
+        ledger_rows = 0
+        unidentified = 0
+        for row in self.read_rows():
+            if row[CTPRVN_NM].strip() not in SERVICE_REGION.source_name_aliases:
+                continue
+            row = list(row)
+            row[CTPRVN_NM] = SERVICE_REGION.display_name
+            ledger_rows += 1
+            key = usage_key(row)
+            if key is None:
+                unidentified += 1
+                continue
+            area = areas.get((row[CTPRVN_NM], row[SIGNGU_NM]))
+            if area is None:
+                areas[(row[CTPRVN_NM], row[SIGNGU_NM])] = area = _area()
+            area['facilities'].add(key)
+            course_key = (*key, row[COURSE_NO])
+            area['courses'].add(course_key)
+            sport_name = row[ITEM_NM] or UNKNOWN_SPORT
+            sport = area['sport_details'].setdefault(
+                sport_name, {'facilities': set(), 'courses': set(), 'requests': None})
+            sport['facilities'].add(key)
+            sport['courses'].add(course_key)
+            month = DateUtils.course_month(row[ESTBL_YEAR], row[ESTBL_MT])
+            if month != UNKNOWN_MONTH:
+                area['months'].add(month)
+                months.add(month)
+            requested = NumberUtils.to_int(row[REQST_CO])
+            if requested is not None:
+                area['requests'] = (area['requests'] or 0) + requested
+                area['sports'][sport_name] += requested
+                sport['requests'] = (sport['requests'] or 0) + requested
+        return {
+            'areas': [_finish(region, district, area)
+                      for (region, district), area in sorted(areas.items())],
+            'months': sorted(months),
+            'ledger_rows': ledger_rows,
+            'unidentified': unidentified,
+            'source': self.filename,
+        }
+
+
+_repository = UsageRepository()
+WARMUP_TARGET = _repository.warmup_target()
+
+
+def usage_snapshot():
+    return _repository.get()

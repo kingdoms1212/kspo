@@ -32,7 +32,24 @@ app/
 - 방향은 `features → common → framework`이다. 반대로 import하지 않는다.
 - 기능 사이의 참조는 `app/test_architecture.py`의 `FEATURE_DEPENDENCIES`에 적은 것만 허용한다.
 - framework가 기능 목록을 알아야 할 때는 settings의 `CSV_WARMUP_TARGETS`, `READINESS_POLICY` 경로로
-  `bootstrap.py`를 읽는다. 새 목록을 사전 적재하려면 저장소에 `WARMUP_TARGET`을 만들고 여기에 추가한다.
+  `bootstrap.py`를 읽는다. 새 목록을 사전 적재하려면 저장소에 `key`와 `label`을 정하고 `warmup_target()` 결과를 여기에 추가한다.
+
+## CSV 저장소 상속
+
+`framework/datafiles/repository.py`의 베이스 클래스가 세대별 캐시, 열 읽기, 사전 적재 등록을 맡는다.
+기능별 저장소는 파일 이름, 열, `load()`만 정한다.
+
+```text
+CsvRepository                 CSV 하나를 읽어 메모리에 보관
+  ├─ CsvListRepository        목록과 건수 보고: rows(), report()
+  │    ├─ ProgramRepository
+  │    └─ FacilityRepository
+  ├─ UsageRepository          시군구별 집계
+  └─ TransitRepository        시설별 정류장 색인. 필요할 때만 적재
+```
+
+화면과 서비스는 `programs()`, `facilities()`처럼 저장소 모듈의 함수로 읽는다. 정책 목록은 CSV가
+아니라 외부 사이트를 읽으므로 상속하지 않는다.
 
 ## 설정
 
