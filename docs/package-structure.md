@@ -51,6 +51,20 @@ CsvRepository                 CSV 하나를 읽어 메모리에 보관
 화면과 서비스는 `programs()`, `facilities()`처럼 저장소 모듈의 함수로 읽는다. 정책 목록은 CSV가
 아니라 외부 사이트를 읽으므로 상속하지 않는다.
 
+## 화면과 그 밖의 상속
+
+| 베이스 | 맡는 일 | 상속하는 곳 |
+| --- | --- | --- |
+| `framework/web/views.py` `ScreenView` | 전체 화면과 htmx 부분 응답 | 현황, 정책, 개요, 프로그램, 시설 |
+| `ExcelExportView` | 건수 한도와 엑셀 응답 | 프로그램, 시설, 시설 교통 |
+| `NoStoreView` | 보관 금지, JSON과 오류 응답 | 배치, 지역 분석, 설계 |
+| `JsonFormView` | 폼 검증과 항목별 오류 | 시설 후보, 계획서, AI 검토 |
+| `common/region_search.py` `RegionListView` | 지역 조건, 선택 목록, 쪽 나누기 | 프로그램, 시설 |
+| `ai_review/contracts.py` `AIProvider` | 공급자 계약과 응답 검사 | Gemini, 더미 |
+| `batch/data_refresh.py` `RegionStorage` | 배치 결과 반영 방식 | CSV, DB |
+
+`services`의 계산은 기능마다 다르므로 함수로 둔다. 겹치는 절차가 생길 때만 베이스로 올린다.
+
 ## 설정
 
 | 항목 | 위치 |

@@ -388,9 +388,9 @@ class FacilityViewTests(SimpleTestCase):
 
     @override_settings(FACILITY_REGION_FILTER_MODE='selectable')
     def test_module_routes_and_export_escaping(self):
-        self.assertIs(resolve('/facilities').func, views.facilities)
-        self.assertIs(resolve('/export/facilities.xlsx').func, views.export_facilities)
-        self.assertIs(resolve('/export/facility-transit.xlsx').func, views.export_facility_transit)
+        self.assertIs(resolve('/facilities').func.view_class, views.FacilityListView)
+        self.assertIs(resolve('/export/facilities.xlsx').func.view_class, views.FacilityExportView)
+        self.assertIs(resolve('/export/facility-transit.xlsx').func.view_class, views.FacilityTransitExportView)
         with patch('app.features.facilities.views.repository.facilities', return_value=self.rows), \
              patch('app.features.facilities.views.repository.load_report', return_value=REPORT), \
              patch('app.features.facilities.views.facility_transit', return_value=None):

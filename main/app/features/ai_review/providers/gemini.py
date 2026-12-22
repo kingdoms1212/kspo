@@ -11,16 +11,14 @@ from google.genai import errors, types
 
 from app.framework.config import conf
 
-from ..contracts import AIRequest, AIResponse
+from ..contracts import AIProvider, AIRequest, AIResponse
 from ..errors import ReviewError
 
 logger = logging.getLogger(__name__)
 
-PROVIDER = 'gemini'
 API_VERSION = 'v1beta'
 MIME_TYPE = 'application/json'
 MODEL_PATTERN = r'gemini-[a-zA-Z0-9.-]+'
-MAX_RESPONSE_BYTES = 262_144
 RETRY_STATUS_CODES = [429, 500, 502, 503, 504]
 RETRY_INITIAL_DELAY = 1
 RETRY_MAX_DELAY = 5
@@ -44,10 +42,9 @@ def error_diagnostic(error):
     return [code for code, phrases in patterns.items() if any(p in message for p in phrases)] or ['unclassified']
 
 
-class GeminiProvider:
+class GeminiProvider(AIProvider):
     """Gemini SDK adapter; owns SDK-specific formats and retry mapping."""
-    def __init__(self, config):
-        self.config = config
+    name = 'gemini'
 
     def generate(self, request: AIRequest) -> AIResponse:
         evidence = request.evidence
@@ -87,15 +84,7 @@ class GeminiProvider:
                         response.candidates[0].finish_reason if response.candidates else 'none')
             if not response.candidates or response.candidates[0].finish_reason != types.FinishReason.STOP:
                 raise ReviewError('incomplete_response')
-            content = response.text
-            if not content or not content.strip():
-                raise ReviewError('empty_response')
-            if len(content.encode('utf-8')) > MAX_RESPONSE_BYTES:
-                raise ReviewError('oversize_response')
-            data = json.loads(content)
-            if not isinstance(data, dict):
-                raise ReviewError('invalid_json')
-            return AIResponse(data, PROVIDER, response.model_version or model)
+            return AIResponse(self.parse_json(response.text), self.name, response.model_version or model)
         # [SG003] AI기능 연동 시 예외처리 보완 — 공급자·통신·응답 오류를 안전한 오류 코드로 변환합니다.
         except errors.APIError as error:
             logger.warning('AI_REVIEW sdk_error request_id=%s http_status=%s reasons=%s seconds=%.3f',

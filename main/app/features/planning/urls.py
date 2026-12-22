@@ -4,9 +4,9 @@ from django.urls import path
 from . import ai_views, views
 
 urlpatterns = [
-    path('dashboard/ai/plan', ai_views.plan_review, name='plan_review'),
-    path('dashboard/plan/facilities', views.facility_list, name='plan_facilities'),
-    path('dashboard/plan/facility', views.facility_detail, name='plan_facility_detail'),
-    path('dashboard/plan/preview', views.preview, name='plan_preview'),
-    path('dashboard/plan/restore', views.restore, name='plan_restore'),
+    path('dashboard/ai/plan', ai_views.PlanReviewView.as_view(), name='plan_review'),
+    path('dashboard/plan/facilities', views.FacilityListView.as_view(), name='plan_facilities'),
+    path('dashboard/plan/facility', views.FacilityDetailView.as_view(), name='plan_facility_detail'),
+    path('dashboard/plan/preview', views.PreviewView.as_view(), name='plan_preview'),
+    path('dashboard/plan/restore', views.RestoreView.as_view(), name='plan_restore'),
 ]

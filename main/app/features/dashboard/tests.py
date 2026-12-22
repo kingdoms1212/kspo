@@ -468,7 +468,7 @@ class DashboardViewTests(SimpleTestCase):
         self.assertEqual(labels, ['시설당 강좌', '강좌당 신청인원', '시설당 신청인원', '종목당 신청인원'])
 
     def test_module_route_and_template(self):
-        self.assertIs(resolve('/dashboard').func, views.dashboard)
+        self.assertIs(resolve('/dashboard').func.view_class, views.DashboardView)
         with patch('app.features.dashboard.views.dashboard_data', return_value={}):
             response = self.client.get('/dashboard')
         self.assertTemplateUsed(response, 'dashboard/index.html')

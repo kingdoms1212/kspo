@@ -120,3 +120,20 @@ class AnalysisTests(SimpleTestCase):
         self.assertNotIn('private-program-text', output)
         self.assertNotIn('test-secret', output)
         self.assertEqual(result['error_code'], 'http_400')
+
+
+class ProviderBaseTests(SimpleTestCase):
+    def test_provider_must_implement_generate(self):
+        from app.features.ai_review.contracts import AIProvider
+        with self.assertRaises(TypeError):
+            type('Incomplete', (AIProvider,), {})()
+
+    def test_response_text_is_checked_the_same_way_for_every_provider(self):
+        from app.features.ai_review.contracts import MAX_RESPONSE_BYTES, AIProvider
+        self.assertEqual(AIProvider.parse_json('{"a": 1}'), {'a': 1})
+        cases = {'': 'empty_response', None: 'empty_response', '[1]': 'invalid_json', '{': 'invalid_json',
+                 'a' * (MAX_RESPONSE_BYTES + 1): 'oversize_response'}
+        for content, code in cases.items():
+            with self.subTest(code=code), self.assertRaises(ReviewError) as caught:
+                AIProvider.parse_json(content)
+            self.assertEqual(str(caught.exception), code)

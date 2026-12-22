@@ -89,7 +89,7 @@ API 키와 사용자 본문은 로그에 출력하지 않습니다.
 이번 변경은 교체 구조를 마련한 것이며 OpenAI·Anthropic 실호출 어댑터는 아직 구현하지 않았습니다.
 AI_PROVIDER만 openai/anthropic으로 바꾸면 unsupported_provider로 안전하게 실패합니다.
 
-1. providers/openai.py 또는 providers/anthropic.py에 generate(AIRequest) → AIResponse를 구현합니다.
+1. providers/openai.py 또는 providers/anthropic.py에 AIProvider를 상속한 클래스를 만들고 name과 generate(AIRequest) → AIResponse를 구현합니다. 응답 본문은 parse_json()으로 읽습니다.
 2. 각 SDK의 구조화 응답·시간 제한·재시도를 config에 맞게 변환합니다.
 3. 공급자 오류를 ReviewError의 공통 코드로 변환하고 비밀·본문을 로그에서 제외합니다.
 4. factory.PROVIDERS에 공급자 ID, 모듈 경로, 클래스, 키 환경변수명을 등록합니다.

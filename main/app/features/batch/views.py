@@ -9,14 +9,13 @@ from pathlib import Path
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
-from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET, require_POST
 
 from app.common.sources import SOURCE_SPECS
 from app.framework.config import conf
 from app.framework.datafiles.manifest import MANIFEST_FILE
 from app.framework.runtime import readiness
 from app.framework.utils import DateUtils, FileUtils
+from app.framework.web.views import NoStoreView
 
 from .files import DEFAULT_DATA_DIR, log_path
 from .manual_runner import (
@@ -157,39 +156,42 @@ def _status_context(notice: str = "") -> dict:
     }
 
 
-def _render_status(request: HttpRequest, notice: str = "", status: int = 200) -> HttpResponse:
-    return render(request, "batch/_test_status.html", _status_context(notice), status=status)
+class BatchPanelView(NoStoreView):
+    """모든 요청이 갱신된 상태 화면으로 답한다."""
+
+    def render_status(self, notice: str = "", status: int = 200) -> HttpResponse:
+        return render(self.request, "batch/_test_status.html", _status_context(notice), status=status)
 
 
-@never_cache
-@require_GET
-def batch_test_status(request: HttpRequest) -> HttpResponse:
+class BatchStatusView(BatchPanelView):
     """현재 수동 최신화 상태와 운영 Manifest, 최근 로그를 보여준다."""
-    return _render_status(request)
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        return self.render_status()
 
 
-@never_cache
-@require_POST
-def batch_test_run(request: HttpRequest) -> HttpResponse:
+class BatchRunView(BatchPanelView):
     """예약 배치와 같은 운영 데이터 최신화를 즉시 시작한다."""
-    try:
-        start_manual_batch()
-    except BatchAlreadyRunning as error:
-        return _render_status(request, str(error), status=409)
-    return _render_status(request, "운영 데이터 최신화 작업을 시작했습니다.", status=202)
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        try:
+            start_manual_batch()
+        except BatchAlreadyRunning as error:
+            return self.render_status(str(error), status=409)
+        return self.render_status("운영 데이터 최신화 작업을 시작했습니다.", status=202)
 
 
-@never_cache
-@require_POST
-def batch_test_clear_log(request: HttpRequest) -> HttpResponse:
+class BatchClearLogView(BatchPanelView):
     """Manifest와 실행 상태는 유지하고 화면에 표시하는 배치 로그만 비운다."""
-    if batch_is_running():
-        return _render_status(request, "배치 실행 중에는 로그를 초기화할 수 없습니다.", status=409)
 
-    path = log_path(settings.DATA_DIR)
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("", encoding="utf-8")
-    except OSError as error:
-        return _render_status(request, f"로그를 초기화하지 못했습니다: {error}", status=500)
-    return _render_status(request, "최근 로그를 초기화했습니다.")
+    def post(self, request: HttpRequest) -> HttpResponse:
+        if batch_is_running():
+            return self.render_status("배치 실행 중에는 로그를 초기화할 수 없습니다.", status=409)
+
+        path = log_path(settings.DATA_DIR)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("", encoding="utf-8")
+        except OSError as error:
+            return self.render_status(f"로그를 초기화하지 못했습니다: {error}", status=500)
+        return self.render_status("최근 로그를 초기화했습니다.")

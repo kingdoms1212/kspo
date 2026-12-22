@@ -62,7 +62,7 @@ class PolicyViewTests(SimpleTestCase):
             return self.client.get(reverse('policies'), **extra)
 
     def test_route_resolves_and_the_dialog_gets_only_the_fragment(self):
-        self.assertIs(resolve('/policies').func, views.policies)
+        self.assertIs(resolve('/policies').func.view_class, views.PolicyListView)
         fragment = self._get(HTTP_HX_REQUEST='true')
         self.assertTemplateUsed(fragment, 'policies/_list.html')
         self.assertTemplateNotUsed(fragment, 'base.html')

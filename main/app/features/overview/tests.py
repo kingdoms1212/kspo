@@ -82,7 +82,7 @@ class OverviewAITests(SimpleTestCase):
         page = BeautifulSoup(self.client.get('/overview').content, 'html.parser')
         for section, labels in {
             'ov-tree': ['contracts.py', 'factory.py', 'region_service.py', 'providers/'],
-            'ov-libs': ['google-genai', 'python-dotenv', 'typing.Protocol'],
+            'ov-libs': ['google-genai', 'python-dotenv', 'abc.ABC'],
             'ov-guards': ['unsupported_provider', 'sdk_unavailable'],
             'ov-ai': ['AIRequest', 'AIResponse', 'AI_MAX_RETRIES', 'GEMINI_API_KEY'],
         }.items():

@@ -60,7 +60,7 @@ class PlanningTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         result = response.json()
         self.assertTrue(result['snapshot'])
-        with patch('app.features.planning.views.PlanForm', side_effect=AssertionError('CSV must not be read')):
+        with patch('app.features.planning.forms.dashboard_data', side_effect=AssertionError('CSV must not be read')):
             restored = self.client.post('/dashboard/plan/restore', {'snapshot': result['snapshot']})
         self.assertEqual(restored.json()['html'], result['html'])
         self.assertEqual(restored.json()['summary'], result['summary'])

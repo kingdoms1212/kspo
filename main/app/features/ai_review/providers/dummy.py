@@ -1,12 +1,13 @@
-from ..contracts import PLAN_TASK, REGION_TASK, AIRequest, AIResponse
+from ..contracts import PLAN_TASK, REGION_TASK, AIProvider, AIRequest, AIResponse
 from ..errors import ReviewError
 
-DUMMY_PROVIDER = 'dummy'
 DUMMY_MODEL = 'dummy-v2'
 
 
-class DummyProvider:
+class DummyProvider(AIProvider):
     """Same response contracts as live providers, without SDK/network access."""
+    name = 'dummy'
+
     def generate(self, request: AIRequest) -> AIResponse:
         if request.task == REGION_TASK:
             data = {'summary': '데모: 선택 지역 현황 요약입니다. 실제 AI 분석이 아닙니다.',
@@ -20,4 +21,4 @@ class DummyProvider:
                     'limitations': ['데모 결과는 심사나 승인 근거로 사용할 수 없습니다.']}
         else:
             raise ReviewError('unsupported_task')
-        return AIResponse(data, DUMMY_PROVIDER, DUMMY_MODEL)
+        return AIResponse(data, self.name, DUMMY_MODEL)

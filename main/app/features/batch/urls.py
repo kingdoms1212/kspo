@@ -5,11 +5,11 @@ from . import views
 
 
 urlpatterns = [
-    path("batch-test/status/", views.batch_test_status, name="batch-test-status"),
-    path("batch-test/run/", views.batch_test_run, name="batch-test-run"),
+    path("batch-test/status/", views.BatchStatusView.as_view(), name="batch-test-status"),
+    path("batch-test/run/", views.BatchRunView.as_view(), name="batch-test-run"),
     path(
         "batch-test/clear-log/",
-        views.batch_test_clear_log,
+        views.BatchClearLogView.as_view(),
         name="batch-test-clear-log",
     ),
 ]

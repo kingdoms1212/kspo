@@ -4,5 +4,5 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-    path('dashboard/ai/region', views.region_review, name='region_review'),
+    path('dashboard/ai/region', views.RegionReviewView.as_view(), name='region_review'),
 ]

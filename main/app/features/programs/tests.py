@@ -441,5 +441,5 @@ class ProgramViewTests(SimpleTestCase):
         self.assertNotIn('단위 미확인', comparison_table)
 
     def test_url_resolves_to_module_controller(self):
-        self.assertIs(resolve('/programs').func, views.programs)
-        self.assertIs(resolve('/export/programs.xlsx').func, views.export_programs)
+        self.assertIs(resolve('/programs').func.view_class, views.ProgramListView)
+        self.assertIs(resolve('/export/programs.xlsx').func.view_class, views.ProgramExportView)
