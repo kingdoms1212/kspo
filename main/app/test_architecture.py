@@ -51,3 +51,14 @@ class ArchitectureTests(SimpleTestCase):
                     continue
                 with self.subTest(feature=owner, imported=name):
                     self.assertIn(parts[2], FEATURE_DEPENDENCIES.get(owner, set()))
+
+    def test_only_batch_knows_the_csv_module(self):
+        """화면과 저장소는 DataReader만 안다. 배치는 CSV를 만드는 쪽이라 예외다."""
+        module = 'app.framework.datasource.csv_source'
+        allowed = (APP_ROOT / 'features' / 'batch', APP_ROOT / 'framework' / 'datasource' / 'csv_source')
+        for path in _sources(APP_ROOT):
+            if any(folder in path.parents for folder in allowed):
+                continue
+            for name in _imports(path):
+                with self.subTest(path=path.name, imported=name):
+                    self.assertFalse(name.startswith(module))

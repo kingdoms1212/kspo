@@ -7,19 +7,21 @@ from django.utils.module_loading import import_string
 
 
 @dataclass(frozen=True)
-class CsvWarmupTarget:
+class WarmupTarget:
     key: str
     label: str
-    filename: str
+    source: str
     refresh: Callable[[], bool]
     set_background_refresh: Callable[[bool], None]
     is_ready: Callable[[], bool]
+    source_exists: Callable[[], bool]
 
     @classmethod
     def from_cache(cls, key, label, cache):
         """저장소가 캐시를 공개하지 않고 실행 관리에 필요한 동작만 넘긴다."""
-        return cls(key, label, cache.filename, cache.refresh,
-                   cache.set_background_refresh, lambda: cache.is_loaded)
+        return cls(key, label, cache.source, cache.refresh,
+                   cache.set_background_refresh, lambda: cache.is_loaded,
+                   cache.source_exists)
 
 
 @dataclass(frozen=True)

@@ -12,7 +12,7 @@ from django.core.management import call_command
 from app.features.batch import manual_runner
 from app.features.batch.manual_runner import BatchAlreadyRunning, STATUS_FILE, read_manual_batch_status
 from app.features.batch.files import LOCK_FILE
-from app.framework.datafiles.manifest import MANIFEST_FILE
+from app.framework.datasource.csv_source.manifest import MANIFEST_FILE
 
 
 class ManualBatchRunnerTests(TestCase):

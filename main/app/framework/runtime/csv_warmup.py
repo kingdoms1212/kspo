@@ -6,7 +6,7 @@ gunicorn은 WSGI 모듈을 다 읽은 뒤에야 요청 처리를 시작하므로
 접속은 응답도 안내도 없이 대기했다. 적재를 스레드로 옮기면 워커가 곧바로
 요청을 받고, 자료가 필요 없는 화면(정책·배치 관리·상태 점검)은 즉시 열린다.
 
-적재가 끝나기 전에 목록 화면이 요청되면 `VersionedCsvCache.get()`이 기존처럼
+적재가 끝나기 전에 목록 화면이 요청되면 `VersionedCache.get()`이 기존처럼
 그 요청 안에서 읽는다. 감시 스레드가 이미 읽고 있으면 같은 잠금에서 기다렸다가
 완료 즉시 응답하므로, 중복 적재도 무응답도 생기지 않는다.
 """
@@ -16,8 +16,7 @@ import threading
 from time import monotonic, perf_counter
 
 from app.framework.config import conf
-from app.framework.datafiles.reader import data_path
-from app.framework.datafiles.versioned_csv import DataGenerationPending
+from app.framework.datasource.base import DataGenerationPending
 
 from .diagnostics import trace
 from .targets import csv_warmup_targets
@@ -35,18 +34,18 @@ def warm_csv_caches():
     """변경된 파일만 순차 적재한다. 한 파일 실패가 나머지 갱신을 막지 않는다."""
     for cache in csv_warmup_targets():
         try:
-            if not data_path(cache.filename).exists():
+            if not cache.source_exists():
                 # 서비스 기동 후 CSV가 생성되는 경우 다음 주기에 재시도한다.
                 continue
             started = perf_counter()
             if cache.refresh():
                 logger.info('CSV 메모리 적재 완료: %s (%.3f초)',
-                            cache.filename, perf_counter() - started)
+                            cache.source, perf_counter() - started)
         except DataGenerationPending:
             # 파일 교체와 manifest 발행 사이에는 완성된 세대를 기다린다.
             continue
         except Exception:
-            logger.exception('CSV 사전 적재 실패, 다음 주기에 재시도합니다: %s', cache.filename)
+            logger.exception('CSV 사전 적재 실패, 다음 주기에 재시도합니다: %s', cache.source)
 
 
 def _refresh_interval():

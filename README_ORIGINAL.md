@@ -216,7 +216,7 @@ kspo/
 │  ├─ app/
 │  │  ├─ framework/              # 업무를 모르는 실행 기반
 │  │  │  ├─ config/              # 설정 읽기·변경 감지
-│  │  │  ├─ datafiles/           # CSV 읽기·세대 감지·캐시
+│  │  │  ├─ datasource/          # 자료 읽기 계약·캐시·CSV 모듈
 │  │  │  ├─ runtime/             # 사전 적재·준비 상태·진단
 │  │  │  ├─ web/                 # Excel·부분 렌더링·크롤링·정적 파일
 │  │  │  └─ utils/               # 날짜·파일·숫자·행·문자열 유틸

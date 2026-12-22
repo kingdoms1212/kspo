@@ -8,7 +8,7 @@ from pathlib import Path
 
 from app.common.regions import RegionProfile
 from app.common.sources import SourceSpec
-from app.framework.datafiles.manifest import MANIFEST_FILE
+from app.framework.datasource.csv_source.manifest import MANIFEST_FILE
 from app.framework.utils import DateUtils, FileUtils
 
 from .extraction import ExtractResult

@@ -14,13 +14,12 @@ plus the facility name identify one physical site and match 30,806 facilities,
 The file holds 1.6 million rows, so the index is built on first use rather than
 at start-up: only a reader who opens a facility detail pays for it, once.
 """
-import csv
 import heapq
 
 from django.conf import settings
 
 from app.common.constants import NOT_PROVIDED
-from app.framework.datafiles.repository import CsvRepository
+from app.framework.datasource.repository import DataRepository
 from app.framework.utils import TextUtils
 
 TRANSIT_FILE = settings.DATA_FILES['transit']
@@ -84,15 +83,15 @@ def _distance(value):
         return FAR
 
 
-class TransitRepository(CsvRepository):
+class TransitRepository(DataRepository):
     """시설 좌표별 가까운 정류장. 자료가 커서 사전 적재하지 않는다."""
 
-    filename = TRANSIT_FILE
+    source = TRANSIT_FILE
     columns = COLUMNS
 
     def index(self, wanted):
         """CSV 세대와 시설 좌표 집합이 같을 때만 재사용한다. 원본이 없으면 None."""
-        return self.get(wanted) if self.file_exists() else None
+        return self.get(wanted) if self.source_exists() else None
 
     def load(self, wanted):
         """Nearest stops per facility, keyed by position.
@@ -101,14 +100,14 @@ class TransitRepository(CsvRepository):
         so the index skips rows for sites the screen can never show.
         """
         # [SG001] - 시설 현황 데이터 예외처리 보완
-        # 열 구조가 바뀌면 read_columns는 조용히 빈 결과를 낸다. 미리 확인해 두면
+        # 열 구조가 바뀌면 read_rows는 조용히 빈 결과를 낸다. 미리 확인해 두면
         # '자료를 읽을 수 없음'과 '이 시설에 기록이 없음'이 섞이지 않는다.
         if not self.has_columns():
             return None
         index = {}
         try:
             self._fill(index, wanted)
-        except (OSError, UnicodeError, csv.Error):
+        except OSError:
             # [SG001] - 읽다 만 색인은 쓸 수 없다. 반쯤 채워진 결과를 정상처럼
             # 돌려주면 수록된 시설조차 '기록 없음'으로 보인다.
             return None

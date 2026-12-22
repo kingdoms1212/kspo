@@ -2,10 +2,9 @@
 
 판정은 "최초 적재가 끝났는가"만 본다. 배치가 새 세대를 발행해 다시 읽는 중에도
 캐시는 옛 목록을 그대로 서비스하므로, 갱신 중을 미준비로 보면 멀쩡한 자료를
-두고 화면을 막게 된다. 자세한 이유는 `VersionedCsvCache.is_loaded` 참고.
+두고 화면을 막게 된다. 자세한 이유는 `VersionedCache.is_loaded` 참고.
 """
 from app.framework.config import conf
-from app.framework.datafiles.reader import data_path
 
 from .csv_warmup import warmup_active, warmup_elapsed, warmup_enabled
 from .targets import csv_warmup_targets
@@ -54,7 +53,7 @@ def state(keys=None):
         # 여기 해당한다. 막으면 아무도 읽지 않으므로 요청이 직접 읽게 둔다.
         return STALLED
     # 적재된 목록은 파일이 사라져도 계속 서비스한다. 아직 못 읽은 것만 따진다.
-    if any(not data_path(target.filename).exists() for target in pending):
+    if any(not target.source_exists() for target in pending):
         return MISSING
     if not warmup_active():
         return STALLED
@@ -83,9 +82,9 @@ def report():
             {
                 'key': target.key,
                 'label': target.label,
-                'filename': target.filename,
+                'filename': target.source,
                 'loaded': target.is_ready(),
-                'present': data_path(target.filename).exists(),
+                'present': target.source_exists(),
             }
             for target in targets
         ],

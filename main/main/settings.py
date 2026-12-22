@@ -68,6 +68,8 @@ CSV_WARMUP_ENABLED = _startup['CSV_WARMUP_ENABLED']
 BATCH_REGION_KEY = _startup['BATCH_REGION_KEY']
 
 # framework가 기능별 목록과 준비 조건을 찾는 경로
+# 저장소가 자료를 읽는 모듈. DataReader를 상속한 클래스의 경로
+DATA_READER = 'app.framework.datasource.csv_source.reader.CsvReader'
 CSV_WARMUP_TARGETS = 'app.bootstrap.csv_warmup_targets'
 READINESS_POLICY = 'app.bootstrap.READINESS_POLICY'
 

@@ -18,7 +18,7 @@ from app.common.constants import (
     NOT_PROVIDED, UNKNOWN_ADDRESS, UNKNOWN_DISTRICT, UNKNOWN_FACILITY, UNKNOWN_REGION, UNKNOWN_SPORT,
 )
 from app.common.identity import facility_key
-from app.framework.datafiles.repository import CsvListRepository
+from app.framework.datasource.repository import DataListRepository
 from app.framework.utils import DateUtils, NumberUtils, TextUtils
 
 PROGRAM_FILE = settings.DATA_FILES['programs']
@@ -51,10 +51,10 @@ def _walk(row):
     return nearest_stop_minutes([NumberUtils.to_int(row[column]) for column in WALK])
 
 
-class ProgramRepository(CsvListRepository):
+class ProgramRepository(DataListRepository):
     """중복을 제거한 강좌 목록."""
 
-    filename = PROGRAM_FILE
+    source = PROGRAM_FILE
     columns = COLUMNS
     key = 'programs'
     label = '프로그램 현황'
@@ -104,7 +104,7 @@ class ProgramRepository(CsvListRepository):
             'programs': len(records),
             'duplicates': duplicates,
             'facilities': len(facilities),
-            'source': self.filename,
+            'source': self.source,
         }
         return records, report
 

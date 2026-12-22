@@ -9,9 +9,10 @@ from django.conf import settings
 from django.core.cache.backends.filebased import FileBasedCache
 
 from app.common.regions import SERVICE_REGION
+from app.features.usage.repository import usage_version
 from app.features.usage.services import dashboard_data, selected_districts
 from app.framework.config import conf
-from app.framework.datafiles.versioned_csv import DataGenerationPending, source_version
+from app.framework.datasource.base import DataGenerationPending
 from app.framework.runtime.diagnostics import new_request_id
 
 from .contracts import REGION_TASK, AIRequest
@@ -51,7 +52,7 @@ def validate_region_result(result):
 
 
 def _generation():
-    return source_version(settings.DATA_FILES['usage'])
+    return usage_version()
 
 
 def _require_generation(expected):

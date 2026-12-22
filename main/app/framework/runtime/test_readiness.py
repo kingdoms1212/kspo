@@ -11,7 +11,7 @@ from app.framework.runtime.targets import readiness_policy
 
 
 def _target(key, filename, loaded):
-    return Mock(key=key, label=key, filename=filename,
+    return Mock(key=key, label=key, source=filename,
                 is_ready=Mock(return_value=loaded))
 
 
@@ -21,9 +21,9 @@ class ReadinessStateTests(SimpleTestCase):
     def _state(self, targets, keys=None, active=True, elapsed=1.0, present=True):
         with patch.object(readiness, 'csv_warmup_targets', return_value=targets), \
                 patch.object(readiness, 'warmup_active', return_value=active), \
-                patch.object(readiness, 'warmup_elapsed', return_value=elapsed), \
-                patch.object(readiness, 'data_path') as path:
-            path.return_value.exists.return_value = present
+                patch.object(readiness, 'warmup_elapsed', return_value=elapsed):
+            for target in targets:
+                target.source_exists.return_value = present
             return readiness.state(keys)
 
     def test_all_loaded_is_ready(self):
@@ -72,10 +72,11 @@ class ReadinessStateTests(SimpleTestCase):
     def test_generation_refresh_keeps_ready(self):
         """배치가 새 세대를 읽는 중에도 옛 목록을 서비스하므로 준비 상태다."""
         with tempfile.TemporaryDirectory() as directory, override_settings(DATA_DIR=directory):
-            from app.framework.datafiles.versioned_csv import VersionedCsvCache
+            from app.framework.datasource.cache import VersionedCache
+            from app.framework.datasource.csv_source.reader import CsvReader
             path = Path(directory) / 'one.csv'
             path.write_text('old', encoding='utf-8')
-            cache = VersionedCsvCache(path.name, lambda: path.read_text(encoding='utf-8'))
+            cache = VersionedCache(CsvReader(), path.name, lambda: path.read_text(encoding='utf-8'))
             cache.get()
             path.write_text('new', encoding='utf-8')
             self.assertTrue(cache.is_loaded)

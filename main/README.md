@@ -12,7 +12,7 @@ main/
   main/                     Django 설정, 프로젝트 URL
   config/app.toml           실행 중 바꿀 수 있는 서비스 설정
   app/
-    framework/              업무를 모르는 실행 기반 (config, datafiles, runtime, web, utils)
+    framework/              업무를 모르는 실행 기반 (config, datasource, runtime, web, utils)
     common/                 여러 기능이 함께 쓰는 지역·원본 파일·차트 규칙
     features/               기능별 repository / services / views / urls / tests
       dashboard/ usage/ planning/ programs/ facilities/

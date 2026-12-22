@@ -24,7 +24,7 @@ from django.conf import settings
 from app.common.constants import (
     NOT_PROVIDED, UNKNOWN_ADDRESS, UNKNOWN_DISTRICT, UNKNOWN_FACILITY, UNKNOWN_REGION,
 )
-from app.framework.datafiles.repository import CsvListRepository
+from app.framework.datasource.repository import DataListRepository
 from app.framework.utils import NumberUtils
 
 from .transit import geo_key
@@ -66,10 +66,10 @@ def _address(row):
     return row[ADDR_ONE] or ' '.join(filter(None, names)) or UNKNOWN_ADDRESS
 
 
-class FacilityRepository(CsvListRepository):
+class FacilityRepository(DataListRepository):
     """삭제된 행을 뺀 시설 목록."""
 
-    filename = FACILITY_FILE
+    source = FACILITY_FILE
     columns = COLUMNS
     key = 'facilities'
     label = '시설 현황'
@@ -119,7 +119,7 @@ class FacilityRepository(CsvListRepository):
             'deleted': deleted,
             'closed': closed,
             'unlinked': unlinked,
-            'source': self.filename,
+            'source': self.source,
         }
         return rows, report
 

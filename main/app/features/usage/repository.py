@@ -12,7 +12,7 @@ from django.conf import settings
 
 from app.common.constants import UNKNOWN_DISTRICT, UNKNOWN_REGION, UNKNOWN_SPORT
 from app.common.regions import SERVICE_REGION
-from app.framework.datafiles.repository import CsvRepository
+from app.framework.datasource.repository import DataRepository
 from app.framework.utils import DateUtils, NumberUtils, TextUtils
 from app.framework.utils.date_utils import UNKNOWN_MONTH
 
@@ -59,10 +59,10 @@ def _finish(region, district, area):
     }
 
 
-class UsageRepository(CsvRepository):
+class UsageRepository(DataRepository):
     """시군구별 이용현황 집계."""
 
-    filename = USAGE_FILE
+    source = USAGE_FILE
     columns = COLUMNS
     key = 'usage'
     label = '이용현황'
@@ -113,7 +113,7 @@ class UsageRepository(CsvRepository):
             'months': sorted(months),
             'ledger_rows': ledger_rows,
             'unidentified': unidentified,
-            'source': self.filename,
+            'source': self.source,
         }
 
 
@@ -123,3 +123,8 @@ WARMUP_TARGET = _repository.warmup_target()
 
 def usage_snapshot():
     return _repository.get()
+
+
+def usage_version():
+    """이용현황 자료의 현재 세대. 분석하는 동안 자료가 바뀌었는지 확인할 때 쓴다."""
+    return _repository.version()

@@ -3,7 +3,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 
 from app.features.ai_review.services import review_plan
-from app.framework.datafiles.versioned_csv import DataGenerationPending
+from app.framework.datasource.base import DataGenerationPending
 from app.framework.web.views import JsonFormView
 
 from .forms import PlanForm

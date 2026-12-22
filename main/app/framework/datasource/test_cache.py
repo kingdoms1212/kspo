@@ -8,7 +8,10 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase, override_settings
 
-from app.framework.datafiles.versioned_csv import MANIFEST_FILE, VersionedCsvCache, DataGenerationPending
+from app.framework.datasource.base import DataGenerationPending
+from app.framework.datasource.cache import VersionedCache
+from app.framework.datasource.csv_source.manifest import MANIFEST_FILE
+from app.framework.datasource.csv_source.reader import CsvReader
 from app.framework.utils import FileUtils
 
 
@@ -19,10 +22,10 @@ def tick(path, clock=count(1)):
     os.utime(path, ns=(changed, changed))
 
 
-class VersionedCsvCacheTests(SimpleTestCase):
+class VersionedCacheTests(SimpleTestCase):
     def test_public_refresh_reports_changes_without_exposing_cached_rows(self):
         self._write_manifest('one')
-        cache = VersionedCsvCache(self.csv_path.name, self._loader)
+        cache = VersionedCache(CsvReader(), self.csv_path.name, self._loader)
         with override_settings(DATA_DIR=self.data_dir):
             self.assertTrue(cache.refresh())
             cache.set_background_refresh(True)
@@ -66,7 +69,7 @@ class VersionedCsvCacheTests(SimpleTestCase):
 
     def test_same_generation_reuses_memory(self):
         self._write_manifest('one')
-        cache = VersionedCsvCache(self.csv_path.name, self._loader)
+        cache = VersionedCache(CsvReader(), self.csv_path.name, self._loader)
         with override_settings(DATA_DIR=self.data_dir):
             self.assertEqual(cache.get(), 'old')
             self.assertEqual(cache.get(), 'old')
@@ -79,9 +82,9 @@ class VersionedCsvCacheTests(SimpleTestCase):
     def test_deployment_mtime_change_reads_same_content_and_hashes_only_once(self):
         self._write_manifest('one', with_hash=True)
         self._change_mtime()
-        cache = VersionedCsvCache(self.csv_path.name, self._loader)
+        cache = VersionedCache(CsvReader(), self.csv_path.name, self._loader)
         with override_settings(DATA_DIR=self.data_dir), patch(
-            'app.framework.datafiles.versioned_csv.FileUtils.sha256', wraps=FileUtils.sha256
+            'app.framework.datasource.csv_source.generation.FileUtils.sha256', wraps=FileUtils.sha256
         ) as digest:
             self.assertEqual(cache.get(), 'old')
             self.assertEqual(cache.get(), 'old')
@@ -93,12 +96,12 @@ class VersionedCsvCacheTests(SimpleTestCase):
         self._change_mtime()
         with override_settings(DATA_DIR=self.data_dir):
             with self.assertRaises(DataGenerationPending):
-                VersionedCsvCache(self.csv_path.name, self._loader).get()
+                VersionedCache(CsvReader(), self.csv_path.name, self._loader).get()
 
     def test_changed_file_after_hash_verification_keeps_old_cache_until_publish(self):
         self._write_manifest('one', with_hash=True)
         self._change_mtime()
-        cache = VersionedCsvCache(self.csv_path.name, self._loader)
+        cache = VersionedCache(CsvReader(), self.csv_path.name, self._loader)
         with override_settings(DATA_DIR=self.data_dir):
             self.assertEqual(cache.get(), 'old')
             self.csv_path.write_text('new', encoding='utf-8')
@@ -112,12 +115,12 @@ class VersionedCsvCacheTests(SimpleTestCase):
         self._change_mtime()
         with override_settings(DATA_DIR=self.data_dir):
             with self.assertRaises(DataGenerationPending):
-                VersionedCsvCache(self.csv_path.name, self._loader).get()
+                VersionedCache(CsvReader(), self.csv_path.name, self._loader).get()
 
     def test_new_generation_reloads_each_process_cache(self):
         self._write_manifest('one')
-        first = VersionedCsvCache(self.csv_path.name, self._loader)
-        second = VersionedCsvCache(self.csv_path.name, self._loader)
+        first = VersionedCache(CsvReader(), self.csv_path.name, self._loader)
+        second = VersionedCache(CsvReader(), self.csv_path.name, self._loader)
         with override_settings(DATA_DIR=self.data_dir):
             self.assertEqual(first.get(), 'old')
             self.assertEqual(second.get(), 'old')
@@ -129,7 +132,7 @@ class VersionedCsvCacheTests(SimpleTestCase):
 
     def test_file_change_before_manifest_keeps_previous_cache(self):
         self._write_manifest('one')
-        cache = VersionedCsvCache(self.csv_path.name, self._loader)
+        cache = VersionedCache(CsvReader(), self.csv_path.name, self._loader)
         with override_settings(DATA_DIR=self.data_dir):
             self.assertEqual(cache.get(), 'old')
             self.csv_path.write_text('new', encoding='utf-8')
@@ -138,7 +141,7 @@ class VersionedCsvCacheTests(SimpleTestCase):
 
     def test_concurrent_requests_load_new_generation_once(self):
         self._write_manifest('one')
-        cache = VersionedCsvCache(self.csv_path.name, self._loader)
+        cache = VersionedCache(CsvReader(), self.csv_path.name, self._loader)
         with override_settings(DATA_DIR=self.data_dir):
             cache.get()
             self.csv_path.write_text('new', encoding='utf-8')
@@ -154,7 +157,7 @@ class VersionedCsvCacheTests(SimpleTestCase):
 
     def test_background_refresh_serves_old_rows_without_waiting_and_swaps_on_success(self):
         self._write_manifest('one')
-        cache = VersionedCsvCache(self.csv_path.name, self._loader)
+        cache = VersionedCache(CsvReader(), self.csv_path.name, self._loader)
         entered, release = threading.Event(), threading.Event()
         with override_settings(DATA_DIR=self.data_dir):
             cache.get()
@@ -172,7 +175,7 @@ class VersionedCsvCacheTests(SimpleTestCase):
             worker.start()
             try:
                 self.assertTrue(entered.wait(2))
-                with patch('app.framework.datafiles.versioned_csv.source_version', side_effect=AssertionError('request touched CSV')):
+                with patch('app.framework.datasource.csv_source.reader.source_version', side_effect=AssertionError('request touched CSV')):
                     self.assertEqual(cache.get(), 'old')
             finally:
                 release.set()
@@ -182,21 +185,21 @@ class VersionedCsvCacheTests(SimpleTestCase):
 
     def test_failed_background_reload_retains_old_value_and_retries(self):
         self._write_manifest('one')
-        cache = VersionedCsvCache(self.csv_path.name, self._loader)
+        cache = VersionedCache(CsvReader(), self.csv_path.name, self._loader)
         with override_settings(DATA_DIR=self.data_dir):
             cache.get()
             cache.background_refresh = True
             self.csv_path.write_text('new', encoding='utf-8')
             self._write_manifest('two')
             with patch.object(cache, 'loader', side_effect=ValueError('invalid CSV')):
-                with self.assertLogs('app.framework.datafiles.versioned_csv', level='ERROR'):
+                with self.assertLogs('app.framework.datasource.cache', level='ERROR'):
                     self.assertEqual(cache.get(refresh=True), 'old')
             self.assertEqual(cache.get(), 'old')
             self.assertEqual(cache.get(refresh=True), 'new')
 
     def test_generation_changed_during_reload_does_not_publish_partial_value(self):
         self._write_manifest('one')
-        cache = VersionedCsvCache(self.csv_path.name, self._loader)
+        cache = VersionedCache(CsvReader(), self.csv_path.name, self._loader)
         with override_settings(DATA_DIR=self.data_dir):
             cache.get()
             self.csv_path.write_text('new', encoding='utf-8')
@@ -213,8 +216,8 @@ class VersionedCsvCacheTests(SimpleTestCase):
     def test_external_manifest_publish_reloads_each_web_worker_without_request(self):
         from app.framework.runtime import csv_warmup
         self._write_manifest('one')
-        first = VersionedCsvCache(self.csv_path.name, self._loader)
-        second = VersionedCsvCache(self.csv_path.name, self._loader)
+        first = VersionedCache(CsvReader(), self.csv_path.name, self._loader)
+        second = VersionedCache(CsvReader(), self.csv_path.name, self._loader)
         with override_settings(DATA_DIR=self.data_dir), \
                 patch.object(csv_warmup, 'csv_warmup_targets', return_value=(first, second)):
             csv_warmup.warm_csv_caches()

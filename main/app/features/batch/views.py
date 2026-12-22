@@ -12,7 +12,7 @@ from django.shortcuts import render
 
 from app.common.sources import SOURCE_SPECS
 from app.framework.config import conf
-from app.framework.datafiles.manifest import MANIFEST_FILE
+from app.framework.datasource.csv_source.manifest import MANIFEST_FILE
 from app.framework.runtime import readiness
 from app.framework.utils import DateUtils, FileUtils
 from app.framework.web.views import NoStoreView

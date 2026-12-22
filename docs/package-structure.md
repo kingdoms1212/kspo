@@ -6,7 +6,8 @@
 app/
   framework/     업무를 모르는 실행 기반. 다른 프로젝트에 옮겨도 쓸 수 있는 코드
     config/      설정 항목 정의(fields.py)와 실행 중 변경 감지(runtime.py)
-    datafiles/   CSV 읽기, manifest 세대 감지, 메모리 캐시
+    datasource/  자료 읽기 계약(DataReader), 메모리 캐시, 저장소 베이스
+      csv_source/  CSV 읽기와 manifest 세대 감지 모듈
     runtime/     사전 적재 스레드, 준비 상태, 안내 응답, 진단 로그, 상태 점검
     web/         Excel 응답, HTMX 부분 렌더링, 외부 목록 읽기, 정적 파일
     utils/       DateUtils, FileUtils, NumberUtils, RowUtils, TextUtils
@@ -34,14 +35,24 @@ app/
 - framework가 기능 목록을 알아야 할 때는 settings의 `CSV_WARMUP_TARGETS`, `READINESS_POLICY` 경로로
   `bootstrap.py`를 읽는다. 새 목록을 사전 적재하려면 저장소에 `key`와 `label`을 정하고 `warmup_target()` 결과를 여기에 추가한다.
 
-## CSV 저장소 상속
+## 자료 읽기와 저장소
 
-`framework/datafiles/repository.py`의 베이스 클래스가 세대별 캐시, 열 읽기, 사전 적재 등록을 맡는다.
-기능별 저장소는 파일 이름, 열, `load()`만 정한다.
+저장소는 `DataReader`(`framework/datasource/base.py`)만 알고, 원본 형식은 읽기 모듈이 맡는다.
 
 ```text
-CsvRepository                 CSV 하나를 읽어 메모리에 보관
-  ├─ CsvListRepository        목록과 건수 보고: rows(), report()
+ProgramRepository 등 → DataRepository → VersionedCache → DataReader
+                                                           └─ CsvReader (csv_source 모듈)
+```
+
+다른 원본을 쓰려면 `DataReader`를 상속해 `exists`, `has_columns`, `rows`, `version`을 구현한다.
+전체를 바꿀 때는 settings의 `DATA_READER` 경로를, 한 저장소만 바꿀 때는 생성자의 `reader`를 바꾼다.
+CSV를 만드는 배치만 `csv_source`를 직접 참조하며, `app/test_architecture.py`가 이를 검사한다.
+
+기능별 저장소는 `DataRepository`를 상속해 자료 이름(`source`), 열, `load()`만 정한다.
+
+```text
+DataRepository                자료 하나를 읽어 메모리에 보관
+  ├─ DataListRepository       목록과 건수 보고: rows(), report()
   │    ├─ ProgramRepository
   │    └─ FacilityRepository
   ├─ UsageRepository          시군구별 집계

@@ -10,11 +10,12 @@ from unittest.mock import patch
 from django.test import override_settings
 
 from app.common.regions import get_region_profile
-from app.framework.datafiles.versioned_csv import VersionedCsvCache
+from app.framework.datasource.cache import VersionedCache
+from app.framework.datasource.csv_source.reader import CsvReader
 from app.common.sources import SOURCE_SPECS, SourceSpec
 from app.features.batch.files import LOCK_FILE
-from app.framework.datafiles.manifest import MANIFEST_FILE
-from app.framework.datafiles.test_versioned_csv import tick
+from app.framework.datasource.csv_source.manifest import MANIFEST_FILE
+from app.framework.datasource.test_cache import tick
 from app.framework.utils import FileUtils
 
 from app.features.batch.regional_csv_batch import (
@@ -74,7 +75,7 @@ class SeoulCsvBatchTests(TestCase):
         os.utime(target, ns=(original.st_atime_ns, original.st_mtime_ns + 2_000_000_000))
         manifest = json.loads((deployed / MANIFEST_FILE).read_text(encoding='utf-8'))
         self.assertEqual(manifest['files'][target.name]['sha256'], FileUtils.sha256(target))
-        cache = VersionedCsvCache(target.name, lambda: self._read_values(target))
+        cache = VersionedCache(CsvReader(), target.name, lambda: self._read_values(target))
         with override_settings(DATA_DIR=deployed):
             self.assertEqual(cache.get(), ['deployed'])
 

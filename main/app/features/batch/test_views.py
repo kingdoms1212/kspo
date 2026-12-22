@@ -10,7 +10,7 @@ from django.urls import reverse
 from app.features.batch.manual_runner import BatchAlreadyRunning, STATUS_FILE
 from app.common.sources import SOURCE_SPECS
 from app.features.batch.files import LOG_FILE
-from app.framework.datafiles.manifest import MANIFEST_FILE
+from app.framework.datasource.csv_source.manifest import MANIFEST_FILE
 
 
 class BatchTestViewTests(SimpleTestCase):

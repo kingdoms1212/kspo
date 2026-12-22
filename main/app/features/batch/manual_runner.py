@@ -13,7 +13,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from app.common.regions import get_region_profile
-from app.framework.datafiles.manifest import MANIFEST_FILE
+from app.framework.datasource.csv_source.manifest import MANIFEST_FILE
 from app.framework.utils import FileUtils
 from app.framework.utils.date_utils import DATETIME_FORMAT
 
