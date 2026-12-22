@@ -1,7 +1,7 @@
 """웹 서버와 분리된 프로세스에서 수동 지역 배치를 실행한다."""
 from django.core.management.base import BaseCommand
 
-from app.Batch.manual_runner import _run_manual_batch
+from app.features.batch.manual_runner import _run_manual_batch
 
 
 class Command(BaseCommand):

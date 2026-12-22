@@ -19,7 +19,7 @@ def refresh_region_data_for_runserver():
 
     from django.conf import settings
 
-    from app.Batch.data_refresh import get_storage_mode, refresh_region_data
+    from app.features.batch.data_refresh import get_storage_mode, refresh_region_data
     from app.common.regions import get_region_profile
 
     profile = get_region_profile(settings.BATCH_REGION_KEY)
@@ -48,7 +48,7 @@ def start_region_scheduler_for_runserver():
     # 방금 끝난 기동 배치의 결과조차 화면에서 볼 수 없다. 의존성이 빠진 경우만
     # 경고로 낮추고 서버는 띄운다 -- 설정 오류 같은 나머지 실패는 그대로 드러낸다.
     try:
-        from app.Batch.scheduler import start_scheduler
+        from app.features.batch.scheduler import start_scheduler
     except ImportError as error:
         print(
             f'[지역 데이터 배치] 월간 예약을 시작하지 못했습니다: {error}\n'

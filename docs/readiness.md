@@ -6,9 +6,9 @@ CSV 목록이 아직 메모리에 없을 때 화면이 이유를 말하게 한�
 ## 무엇이 바뀌었나
 
 ```text
-app/runtime/readiness.py    준비 상태 판정. 화면·상태 점검·게이트가 같은 답을 쓴다.
-app/runtime/middleware.py   미준비 요청을 요청 형식에 맞는 503으로 돌려보낸다.
-app/runtime/csv_warmup.py   첫 적재도 감시 스레드가 맡는다.
+app/framework/runtime/readiness.py    준비 상태 판정. 화면·상태 점검·게이트가 같은 답을 쓴다.
+app/framework/runtime/middleware.py   미준비 요청을 요청 형식에 맞는 503으로 돌려보낸다.
+app/framework/runtime/csv_warmup.py   첫 적재도 감시 스레드가 맡는다.
 templates/runtime/not_ready.html  외부 자산에 기대지 않는 안내 화면.
 main/urls.py                /healthz/ 를 준비 상태에 연동하고 /readyz/ 를 추가.
 ```
@@ -92,6 +92,8 @@ Gunicorn 설정 파일은 WSGI 임포트 전에 `CSV_WARMUP_MANAGED_BY_GUNICORN=
 `watch.begin`, `cache.publish`가 나온다. 마스터의 적재 완료는 워커의 적재 완료를
 의미하지 않는다. 기존 장애 프로세스는 새 배포로 교체해야 한다.
 
+`config/app.toml`의 `[startup]`과 `[csv]`에서 바꾼다. 같은 이름의 환경변수가 있으면 그 값을 쓴다.
+
 | 이름 | 기본값 | 뜻 |
 |---|---|---|
 | `CSV_WARMUP_ENABLED` | `true` | 이 프로세스가 사전 적재를 맡는가 |
@@ -100,6 +102,6 @@ Gunicorn 설정 파일은 WSGI 임포트 전에 `CSV_WARMUP_MANAGED_BY_GUNICORN=
 
 ## 검증
 
-`app/runtime/test_readiness.py` 22개. 판정 우선순위, 화면별 대기 목록, 응답 형식
+`app/framework/runtime/test_readiness.py` 22개. 판정 우선순위, 화면별 대기 목록, 응답 형식
 분기, `/healthz/`·`/readyz/` 응답을 확인한다. 실제 서버로도 적재 중 `loading`,
 원본 삭제 시 `missing`, 준비 후 정상 응답을 확인했다.

@@ -12,8 +12,12 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 import os
 from pathlib import Path
-from dotenv import load_dotenv
+
 from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
+
+from app.common.config_schema import STARTUP_FIELDS
+from app.framework.config.fields import load_values
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -52,12 +56,20 @@ SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 SECURE_SSL_REDIRECT = ON_RENDER and not DEBUG
 SECURE_REDIRECT_EXEMPT = [r'^healthz/$', r'^readyz/$']
-BATCH_SCHEDULER_ENABLED = os.environ.get('BATCH_SCHEDULER_ENABLED', 'true').lower() == 'true'
-CSV_WARMUP_ENABLED = os.environ.get('CSV_WARMUP_ENABLED', 'true').lower() == 'true'
-CSV_REFRESH_INTERVAL_SECONDS = float(os.environ.get('CSV_REFRESH_INTERVAL_SECONDS', '5'))
-# 첫 적재가 이 시간을 넘기면 안내 화면을 걷고 요청이 직접 읽게 둔다. 기다리게만
-# 하는 화면보다 느리더라도 응답하는 편이 낫다.
-CSV_READY_TIMEOUT_SECONDS = float(os.environ.get('CSV_READY_TIMEOUT_SECONDS', '120'))
+
+# 업무 설정은 config/app.toml에서 읽는다. 여기서 고정하는 기동 항목은 재시작해야
+# 바뀌고, 나머지는 app.framework.config.conf가 실행 중에 다시 읽는다.
+APP_CONFIG_FILE = Path(os.environ.get('APP_CONFIG_FILE') or BASE_DIR / 'config' / 'app.toml')
+APP_CONFIG_SCHEMA = 'app.common.config_schema.FIELDS'
+_startup = load_values(APP_CONFIG_FILE, STARTUP_FIELDS)
+BATCH_SCHEDULER_ENABLED = _startup['BATCH_SCHEDULER_ENABLED']
+CSV_WARMUP_ENABLED = _startup['CSV_WARMUP_ENABLED']
+# 대시보드는 서울 전용이므로 기본값은 seoul이다.
+BATCH_REGION_KEY = _startup['BATCH_REGION_KEY']
+
+# framework가 기능별 목록과 준비 조건을 찾는 경로
+CSV_WARMUP_TARGETS = 'app.bootstrap.csv_warmup_targets'
+READINESS_POLICY = 'app.bootstrap.READINESS_POLICY'
 
 
 # Application definition
@@ -73,11 +85,11 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
-    'app.runtime.diagnostics.RequestDiagnosticsMiddleware',
+    'app.framework.runtime.diagnostics.RequestDiagnosticsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     # 정적 파일 다음에 둔다. 안내 화면이 뜨는 상황에서도 자산 제공은 살아 있어야 한다.
-    'app.runtime.middleware.CsvReadinessMiddleware',
+    'app.framework.runtime.middleware.CsvReadinessMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -159,7 +171,7 @@ STORAGES = {
     'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
 }
 STATICFILES_FINDERS = [
-    'app.common.staticfiles.PortableFileSystemFinder',
+    'app.framework.web.staticfiles.PortableFileSystemFinder',
     'django.contrib.staticfiles.finders.AppDirectoriesFinder',
 ]
 # The image folder sits beside the project rather than inside static/, so it is
@@ -173,62 +185,11 @@ STATICFILES_DIRS = [
 # 웹 화면은 배치가 생성한 서울 전용 CSV만 읽는다.
 DATA_DIR = BASE_DIR.parent / 'data' / 'Batch'
 
-# 대시보드는 서울 전용이므로 현재 서비스 배치 범위의 기본값은 seoul이다.
-# 전국 데이터로 전환할 때 환경변수 BATCH_REGION_KEY=national을 지정한다.
-BATCH_REGION_KEY = os.environ.get('BATCH_REGION_KEY', 'seoul').strip().lower()
-
-# 데이터 반영 대상은 csv 또는 db로 전환할 수 있다.
-# 현재 서비스 저장소는 CSV이므로 기본값은 csv이며, DB 모델이 준비되면
-# 환경변수 BATCH_STORAGE_MODE=db와 BATCH_DB_WRITER의 함수 경로를 지정한다.
-BATCH_STORAGE_MODE = os.environ.get('BATCH_STORAGE_MODE', 'csv').strip().lower()
-BATCH_DB_WRITER = os.environ.get('BATCH_DB_WRITER', '').strip()
-
 DATA_FILES = {
     'programs': f'public_sports_program_{BATCH_REGION_KEY}.csv',
     'usage': f'sports_voucher_usage_{BATCH_REGION_KEY}.csv',
     'facilities': f'sports_facility_status_{BATCH_REGION_KEY}.csv',
     'transit': f'facility_transit_{BATCH_REGION_KEY}.csv',
-}
-
-# 프로그램 검색의 지역 선택 UI를 fixed 또는 selectable로 전환한다.
-# 현재 서울 전용 CSV에서는 fixed로 지역 선택을 숨기고 시군구만 표시한다.
-# 전국 CSV로 확장할 때 selectable로 바꾸면 기존 시도 선택 기능이 다시 나타난다.
-PROGRAM_REGION_FILTER_MODE = os.environ.get(
-    'PROGRAM_REGION_FILTER_MODE', 'fixed'
-).strip().lower()
-
-# 시설 검색도 서울 전용 자료에서는 지역 항목에 구 목록만 표시한다.
-# 전국 CSV로 전환할 때 selectable로 바꾸면 시도와 시군구 선택을 함께 표시한다.
-FACILITY_REGION_FILTER_MODE = os.environ.get(
-    'FACILITY_REGION_FILTER_MODE', 'fixed'
-).strip().lower()
-
-# APScheduler의 매월 실행 일자와 시각은 이 설정만 바꿔 조정한다.
-# 매월 1일에 실행하며, 예약 시간대는 TIME_ZONE(Asia/Seoul)을 따른다.
-# 시간은 24시간 형식이며, 21시 33분은 hour를 21, minute을 33으로 설정한다.
-BATCH_SCHEDULE = {
-    'day': 1,
-    'hour': 1,
-    'minute': 0,
-}
-
-
-# External policy listing
-# The crawler reads nothing but this source, so every part of the address and
-# the markup it depends on lives here rather than in the code.
-
-POLICY_SOURCE = {
-    'name': '문화체육관광부 체육정책',
-    'base_url': 'https://www.mcst.go.kr/site/s_policy/dept/',
-    'list_path': 'deptList.jsp?pType=07',
-    'table_class': 'board',
-    'cell_class': 'tit_wrap',
-    'limit': 10,
-    'timeout': 6,
-    'cache_seconds': 900,
-    'retry_seconds': 60,
-    'max_bytes': 2_000_000,
-    'user_agent': 'SPORT-INSIGHT/1.0 (public policy listing reader)',
 }
 
 
@@ -275,22 +236,4 @@ LOGGING = {
         },
     },
     'root': {'handlers': ['console'], 'level': 'WARNING'},
-}
-
-# 장애 진단 후 환경변수를 false로 설정해 요청별 로그를 끌 수 있다.
-CSV_DIAGNOSTICS_ENABLED = os.environ.get('CSV_DIAGNOSTICS_ENABLED', 'true').lower() == 'true'
-AI_REVIEW_MODE = os.environ.get('AI_REVIEW_MODE', 'gemini')
-GEMINI_MODEL = os.environ.get('GEMINI_MODEL', 'gemini-3.1-flash-lite')
-GEMINI_TIMEOUT_SECONDS = min(60, max(1, float(os.environ.get('GEMINI_TIMEOUT_SECONDS', '25'))))
-# New common settings override legacy Gemini settings only when explicitly supplied.
-AI_MODE = os.environ.get('AI_MODE', '').strip().lower()
-AI_PROVIDER = os.environ.get('AI_PROVIDER', '').strip().lower()
-AI_MODEL = os.environ.get('AI_MODEL', '').strip()
-AI_TIMEOUT_SECONDS = (min(60, max(1, float(os.environ['AI_TIMEOUT_SECONDS'])))
-                      if os.environ.get('AI_TIMEOUT_SECONDS', '').strip() else None)
-AI_MAX_RETRIES = min(10, max(0, int(os.environ.get('AI_MAX_RETRIES', '10'))))
-# 대용량 교통 색인의 최초 적재가 Free 인스턴스를 지연시킬 수 있어 선택적으로 사용합니다.
-AI_REVIEW_INCLUDE_TRANSIT = os.environ.get('AI_REVIEW_INCLUDE_TRANSIT', 'false').lower() == 'true'
-LOGGING['loggers']['app.runtime.diagnostics'] = {
-    'handlers': ['console'], 'level': 'INFO', 'propagate': False,
 }

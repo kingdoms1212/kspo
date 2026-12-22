@@ -22,16 +22,16 @@
 
 | 파일 | 역할 |
 |---|---|
-| app/ai_review/providers/gemini.py | google-genai SDK 호출, 시간 제한·재시도·안전한 오류 코드 |
-| app/ai_review/contracts.py · factory.py | 공통 요청·응답·인터페이스와 공급자 선택 |
-| app/ai_review/region_service.py | 지역 요약·캐시·검증 |
-| app/ai_review/prompts.py | 영어 공통 System Instruction, 한국어 출력·근거 제한 |
-| app/ai_review/schemas.py | 공식 JSON Schema 및 서버 응답 검증·종합 점수 계산 |
-| app/ai_review/services.py | 데이터 매핑, 단일 프로세스 동시 호출 1건 제한, 실패 처리 |
-| app/ai_review/tests.py | 외부 통신 없는 API·스키마·매핑 테스트 |
-| app/dashboard/views.py | 화면의 실제/더미 모드 전달 |
-| app/dashboard/test_planning.py | 실제 모드 모의 결과 및 스냅샷 회귀 테스트 |
-| main/settings.py | 모드·모델·시간 제한·교통 포함 여부 설정 |
+| app/features/ai_review/providers/gemini.py | google-genai SDK 호출, 시간 제한·재시도·안전한 오류 코드 |
+| app/features/ai_review/contracts.py · factory.py | 공통 요청·응답·인터페이스와 공급자 선택 |
+| app/features/ai_review/region_service.py | 지역 요약·캐시·검증 |
+| app/features/ai_review/prompts.py | 영어 공통 System Instruction, 한국어 출력·근거 제한 |
+| app/features/ai_review/schemas.py | 공식 JSON Schema 및 서버 응답 검증·종합 점수 계산 |
+| app/features/ai_review/services.py | 데이터 매핑, 단일 프로세스 동시 호출 1건 제한, 실패 처리 |
+| app/features/ai_review/tests.py | 외부 통신 없는 API·스키마·매핑 테스트 |
+| app/features/dashboard/views.py | 화면의 실제/더미 모드 전달 |
+| app/features/planning/test_planning.py | 실제 모드 모의 결과 및 스냅샷 회귀 테스트 |
+| config/app.toml, app/common/config_schema.py | 모드·모델·시간 제한·교통 포함 여부 설정 |
 | static/program-planner.js | AI 선택 시 분석 중 상태 표시 |
 | templates/dashboard/_planner.html | Gemini 데이터 전달 안내, 더미 모드 구분 |
 | templates/dashboard/_plan_ai_review.html | 종합 점수·평가 범위·항목별 의견·강점·리스크 |
@@ -111,7 +111,7 @@ AI_REVIEW_INCLUDE_TRANSIT=false
 
 ```powershell
 cd main
-..\.venv-render\Scripts\python.exe manage.py test app.ai_review app.dashboard.test_planning app.planning --noinput
+..\.venv-render\Scripts\python.exe manage.py test app.features.ai_review app.features.planning --noinput
 ```
 
 테스트는 외부 네트워크를 모의 처리합니다. 실제 키를 읽거나 유료 요청을 보내지 않습니다.

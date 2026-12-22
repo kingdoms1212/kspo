@@ -20,6 +20,10 @@
 
 환경변수는 Render 설정 화면에서 등록한다. `.env` 파일을 자동으로 읽지는 않는다.
 
+나머지 서비스 설정은 `main/config/app.toml`에 있다. 같은 항목이 환경변수에 있으면 환경변수가 우선하므로,
+`render.yaml`에 적힌 `BATCH_REGION_KEY`와 `BATCH_STORAGE_MODE`는 파일을 고쳐도 바뀌지 않는다.
+Render의 파일시스템은 임시이므로 파일 변경을 유지하려면 저장소에 커밋해 재배포한다.
+
 ## CSV는 빌드에서 자동 준비
 
 수동 압축 해제나 대용량 CSV의 Git 추가는 필요 없다. `data/origin.zip`을 저장소에 포함한다.

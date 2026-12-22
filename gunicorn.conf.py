@@ -30,16 +30,16 @@ def post_fork(server, worker):
 def post_worker_init(worker):
     worker.log.info('CSV_DIAG worker.init pid=%s parent=%s', os.getpid(), os.getppid())
     from django.conf import settings
-    from app.runtime.csv_warmup import start_csv_warmup
+    from app.framework.runtime.csv_warmup import start_csv_warmup
     start_csv_warmup()
     if settings.BATCH_SCHEDULER_ENABLED:
-        from app.Batch.scheduler import start_scheduler
+        from app.features.batch.scheduler import start_scheduler
         start_scheduler()
     worker.log.info('CSV_DIAG worker.init.end pid=%s', os.getpid())
 
 
 def worker_exit(server, worker):
-    from app.runtime.csv_warmup import stop_csv_warmup
+    from app.framework.runtime.csv_warmup import stop_csv_warmup
     stop_csv_warmup()
-    from app.Batch.scheduler import stop_scheduler
+    from app.features.batch.scheduler import stop_scheduler
     stop_scheduler()

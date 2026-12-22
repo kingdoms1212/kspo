@@ -1,10 +1,7 @@
 """CSV 정제와 지도에서 공유할 지역 프로필을 관리한다."""
 from dataclasses import dataclass
 
-
-def _compact(value: str) -> str:
-    """지역명의 공백 차이를 제거해 비교한다."""
-    return "".join(str(value or "").split())
+from app.framework.utils import TextUtils
 
 
 @dataclass(frozen=True)
@@ -25,12 +22,12 @@ class RegionProfile:
         object.__setattr__(
             self,
             "source_name_aliases",
-            frozenset(_compact(alias) for alias in self.source_name_aliases),
+            frozenset(TextUtils.compact(alias) for alias in self.source_name_aliases),
         )
         object.__setattr__(
             self,
             "district_names",
-            frozenset(_compact(name) for name in self.district_names),
+            frozenset(TextUtils.compact(name) for name in self.district_names),
         )
 
     def matches(self, code: str, name: str) -> bool:
@@ -47,12 +44,12 @@ class RegionProfile:
             if normalized_code.isdigit():
                 return False
 
-        normalized_name = _compact(name)
+        normalized_name = TextUtils.compact(name)
         return normalized_name in self.source_name_aliases
 
     def matches_district(self, name: str) -> bool:
         """현재 지역에 속한 시군구인지 확인한다."""
-        return self.include_all or _compact(name) in self.district_names
+        return self.include_all or TextUtils.compact(name) in self.district_names
 
 
 REGION_PROFILES = {
@@ -89,3 +86,22 @@ def get_region_profile(key: str) -> RegionProfile:
     except KeyError as error:
         choices = ", ".join(sorted(REGION_PROFILES))
         raise ValueError(f"지원하지 않는 지역 프로필입니다: {key}, 선택값={choices}") from error
+
+
+# 대시보드와 설계 화면은 배치 범위와 관계없이 서울 자료만 다룬다.
+SERVICE_REGION = REGION_PROFILES["seoul"]
+
+# 자료마다 다른 시도 표기. 첫 이름을 대표로 쓴다.
+PROVINCE_ALIASES = (
+    ('서울', '서울특별시'), ('부산', '부산광역시'), ('대구', '대구광역시'),
+    ('인천', '인천광역시'), ('광주', '광주광역시'), ('대전', '대전광역시'),
+    ('울산', '울산광역시'), ('세종', '세종특별자치시'), ('경기', '경기도'),
+    ('강원', '강원도', '강원특별자치도'), ('충북', '충청북도'), ('충남', '충청남도'),
+    ('전북', '전라북도', '전북특별자치도'), ('전남', '전라남도'),
+    ('경북', '경상북도'), ('경남', '경상남도'), ('제주', '제주도', '제주특별자치도'),
+)
+
+
+def region_key(value):
+    """시도 표기를 대표 이름으로 바꾼다. 모르는 이름은 그대로 둔다."""
+    return next((names[0] for names in PROVINCE_ALIASES if value in names), value)

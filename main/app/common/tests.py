@@ -10,10 +10,10 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from . import crawler
+from app.framework.web import crawler
 
-from ..facilities.tests import REPORT as FACILITY_REPORT, facility
-from ..programs.tests import REPORT as PROGRAM_REPORT, program
+from app.features.facilities.tests import REPORT as FACILITY_REPORT, facility
+from app.features.programs.tests import REPORT as PROGRAM_REPORT, program
 
 HX = {'HTTP_HX_REQUEST': 'true'}
 RESTORE = {'HTTP_HX_REQUEST': 'true', 'HTTP_HX_HISTORY_RESTORE_REQUEST': 'true'}
@@ -32,12 +32,12 @@ class FragmentRenderingTests(SimpleTestCase):
 
     def _patches(self):
         return (
-            patch('app.dashboard.models.usage_snapshot', return_value=DASHBOARD),
-            patch('app.programs.models.programs', return_value=[program()]),
-            patch('app.programs.models.load_report', return_value=PROGRAM_REPORT),
-            patch('app.facilities.views.models.facilities', return_value=[facility()]),
-            patch('app.facilities.views.models.load_report', return_value=FACILITY_REPORT),
-            patch('app.facilities.views.facility_transit', return_value=None),
+            patch('app.features.usage.repository.usage_snapshot', return_value=DASHBOARD),
+            patch('app.features.programs.repository.programs', return_value=[program()]),
+            patch('app.features.programs.repository.load_report', return_value=PROGRAM_REPORT),
+            patch('app.features.facilities.views.repository.facilities', return_value=[facility()]),
+            patch('app.features.facilities.views.repository.load_report', return_value=FACILITY_REPORT),
+            patch('app.features.facilities.views.facility_transit', return_value=None),
         )
 
     def test_navigation_renders_the_shell_and_htmx_renders_only_the_fragment(self):
@@ -68,9 +68,9 @@ class FragmentRenderingTests(SimpleTestCase):
 
     def test_pagination_links_target_the_fragment_container(self):
         rows = [facility(id=f'facility-{index}', name=f'시설 {index:02}') for index in range(23)]
-        with patch('app.facilities.views.models.facilities', return_value=rows), \
-             patch('app.facilities.views.models.load_report', return_value=FACILITY_REPORT), \
-             patch('app.facilities.views.facility_transit', return_value=None):
+        with patch('app.features.facilities.views.repository.facilities', return_value=rows), \
+             patch('app.features.facilities.views.repository.load_report', return_value=FACILITY_REPORT), \
+             patch('app.features.facilities.views.facility_transit', return_value=None):
             response = self.client.get('/facilities')
         body = response.content.decode()
         self.assertIn('hx-target="#facility-workspace"', body)
@@ -81,8 +81,8 @@ class FragmentRenderingTests(SimpleTestCase):
 
     def test_the_programs_screen_reloads_in_full_and_restores_scroll(self):
         """Programs opted out of swapping: its map initialises once per page load."""
-        with patch('app.programs.models.programs', return_value=[program()]), \
-             patch('app.programs.models.load_report', return_value=PROGRAM_REPORT):
+        with patch('app.features.programs.repository.programs', return_value=[program()]), \
+             patch('app.features.programs.repository.load_report', return_value=PROGRAM_REPORT):
             response = self.client.get('/programs', {'_scroll': '640'})
         body = response.content.decode()
         self.assertNotIn('hx-target="#program-results"', body)
@@ -118,7 +118,7 @@ class FragmentRenderingTests(SimpleTestCase):
 
     def test_swapped_controls_carry_stable_focus_keys(self):
         rows = [facility(id=f'facility-{index}', name=f'시설 {index:02}') for index in range(23)]
-        with patch('app.facilities.views.models.facilities', return_value=rows),              patch('app.facilities.views.models.load_report', return_value=FACILITY_REPORT),              patch('app.facilities.views.facility_transit', return_value=None):
+        with patch('app.features.facilities.views.repository.facilities', return_value=rows),              patch('app.features.facilities.views.repository.load_report', return_value=FACILITY_REPORT),              patch('app.features.facilities.views.facility_transit', return_value=None):
             first = self.client.get('/facilities')
             second = self.client.get('/facilities', {'page': 2}, **HX)
         # The key survives the swap, so focus can return to the same control.
@@ -128,7 +128,7 @@ class FragmentRenderingTests(SimpleTestCase):
         self.assertIn('data-focus-fallback', second.content.decode())
 
     def test_dashboard_heading_updates_out_of_band_only_in_a_fragment(self):
-        with patch('app.dashboard.models.usage_snapshot', return_value=DASHBOARD):
+        with patch('app.features.usage.repository.usage_snapshot', return_value=DASHBOARD):
             full = self.client.get('/dashboard')
             partial = self.client.get('/dashboard', **HX)
         self.assertNotContains(full, 'hx-swap-oob')
@@ -157,12 +157,12 @@ class NavigationSplashTests(SimpleTestCase):
 
     def _patches(self):
         return (
-            patch('app.dashboard.models.usage_snapshot', return_value=DASHBOARD),
-            patch('app.programs.models.programs', return_value=[program()]),
-            patch('app.programs.models.load_report', return_value=PROGRAM_REPORT),
-            patch('app.facilities.views.models.facilities', return_value=[facility()]),
-            patch('app.facilities.views.models.load_report', return_value=FACILITY_REPORT),
-            patch('app.facilities.views.facility_transit', return_value=None),
+            patch('app.features.usage.repository.usage_snapshot', return_value=DASHBOARD),
+            patch('app.features.programs.repository.programs', return_value=[program()]),
+            patch('app.features.programs.repository.load_report', return_value=PROGRAM_REPORT),
+            patch('app.features.facilities.views.repository.facilities', return_value=[facility()]),
+            patch('app.features.facilities.views.repository.load_report', return_value=FACILITY_REPORT),
+            patch('app.features.facilities.views.facility_transit', return_value=None),
         )
 
     def test_every_screen_carries_the_splash_overlay_hidden(self):
@@ -178,13 +178,13 @@ class NavigationSplashTests(SimpleTestCase):
                 self.assertIn('interactions.js', body)
 
     def test_the_overlay_starts_empty_so_the_live_region_announces_on_show(self):
-        with patch('app.dashboard.models.usage_snapshot', return_value=DASHBOARD):
+        with patch('app.features.usage.repository.usage_snapshot', return_value=DASHBOARD):
             body = self.client.get('/dashboard').content.decode()
         self.assertIn('<p id="app-splash-text" class="app-splash-text" role="status"></p>', body)
 
     def test_the_current_menu_item_is_marked_so_it_can_be_skipped(self):
         """A click on the screen already open must not raise a splash."""
-        with patch('app.dashboard.models.usage_snapshot', return_value=DASHBOARD):
+        with patch('app.features.usage.repository.usage_snapshot', return_value=DASHBOARD):
             body = self.client.get('/dashboard').content.decode()
         self.assertIn('aria-current="page"', body)
 
@@ -200,12 +200,12 @@ class HeadingHelpTests(SimpleTestCase):
 
     def _patches(self):
         return (
-            patch('app.dashboard.models.usage_snapshot', return_value=DASHBOARD),
-            patch('app.programs.models.programs', return_value=[program()]),
-            patch('app.programs.models.load_report', return_value=PROGRAM_REPORT),
-            patch('app.facilities.views.models.facilities', return_value=[facility()]),
-            patch('app.facilities.views.models.load_report', return_value=FACILITY_REPORT),
-            patch('app.facilities.views.facility_transit', return_value=None),
+            patch('app.features.usage.repository.usage_snapshot', return_value=DASHBOARD),
+            patch('app.features.programs.repository.programs', return_value=[program()]),
+            patch('app.features.programs.repository.load_report', return_value=PROGRAM_REPORT),
+            patch('app.features.facilities.views.repository.facilities', return_value=[facility()]),
+            patch('app.features.facilities.views.repository.load_report', return_value=FACILITY_REPORT),
+            patch('app.features.facilities.views.facility_transit', return_value=None),
         )
 
     def test_each_heading_carries_an_alert_icon_tooltip(self):
@@ -231,7 +231,7 @@ class HeadingHelpTests(SimpleTestCase):
         self.assertIn('aria-label="시설 현황 안내"', body)
 
     def test_the_dashboard_heading_still_swaps_out_of_band(self):
-        with patch('app.dashboard.models.usage_snapshot', return_value=DASHBOARD):
+        with patch('app.features.usage.repository.usage_snapshot', return_value=DASHBOARD):
             fragment = self.client.get('/dashboard', HTTP_HX_REQUEST='true').content.decode()
         self.assertIn('id="dashboard-heading" hx-swap-oob="true"', fragment)
         self.assertIn('id="dashboard-heading-tooltip"', fragment)
@@ -251,9 +251,9 @@ class RegionMapComponentTests(SimpleTestCase):
 
     def _patches(self):
         return (
-            patch('app.dashboard.models.usage_snapshot', return_value=DASHBOARD),
-            patch('app.programs.models.programs', return_value=[program()]),
-            patch('app.programs.models.load_report', return_value=PROGRAM_REPORT),
+            patch('app.features.usage.repository.usage_snapshot', return_value=DASHBOARD),
+            patch('app.features.programs.repository.programs', return_value=[program()]),
+            patch('app.features.programs.repository.load_report', return_value=PROGRAM_REPORT),
         )
 
     def test_every_screen_declares_a_map_the_shared_script_can_find(self):
@@ -301,9 +301,9 @@ class RegionMapComponentTests(SimpleTestCase):
         self.assertNotIn('dashboard-region-map.js', programs)
 
     def test_a_screen_without_a_map_does_not_load_the_script(self):
-        with patch('app.facilities.views.models.facilities', return_value=[facility()]), \
-             patch('app.facilities.views.models.load_report', return_value=FACILITY_REPORT), \
-             patch('app.facilities.views.facility_transit', return_value=None):
+        with patch('app.features.facilities.views.repository.facilities', return_value=[facility()]), \
+             patch('app.features.facilities.views.repository.load_report', return_value=FACILITY_REPORT), \
+             patch('app.features.facilities.views.facility_transit', return_value=None):
             body = self.client.get('/facilities').content.decode()
         self.assertNotIn('region-map.js', body)
         self.assertNotIn('data-region-map', body)
@@ -376,19 +376,19 @@ class ListingCrawlerTests(SimpleTestCase):
         self.assertEqual(crawler.list_url(SOURCE), 'https://example.test/site/policy/list.jsp?pType=07')
 
     def test_a_failed_fetch_reports_instead_of_raising(self):
-        with patch('app.common.crawler.fetch', return_value=('', crawler.NETWORK_ERROR)):
+        with patch('app.framework.web.crawler.fetch', return_value=('', crawler.NETWORK_ERROR)):
             self.assertEqual(crawler.crawl(SOURCE), ([], crawler.NETWORK_ERROR))
 
     def test_changed_markup_reports_instead_of_showing_nothing(self):
-        with patch('app.common.crawler.fetch', return_value=('<table class="other"></table>', '')):
+        with patch('app.framework.web.crawler.fetch', return_value=('<table class="other"></table>', '')):
             self.assertEqual(crawler.crawl(SOURCE), ([], crawler.MARKUP_ERROR))
 
     def test_a_network_exception_becomes_a_message(self):
-        with patch('app.common.crawler.urlopen', side_effect=OSError('boom')):
+        with patch('app.framework.web.crawler.urlopen', side_effect=OSError('boom')):
             self.assertEqual(crawler.fetch(SOURCE), ('', crawler.NETWORK_ERROR))
 
     def test_a_non_http_source_is_refused_before_any_request(self):
-        with patch('app.common.crawler.urlopen') as opener:
+        with patch('app.framework.web.crawler.urlopen') as opener:
             markup, error = crawler.fetch({**SOURCE, 'base_url': 'file:///etc/', 'list_path': 'passwd'})
         opener.assert_not_called()
         self.assertEqual((markup, error), ('', crawler.NETWORK_ERROR))

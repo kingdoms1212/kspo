@@ -1,0 +1,64 @@
+# 서비스 설정
+#
+# 저장하면 실행 중인 서버가 몇 초 안에 다시 읽습니다. [startup]만 재시작이 필요합니다.
+# 값을 잘못 고치면 로그에 오류를 남기고 직전 값을 계속 사용합니다.
+#
+# 우선순위: 환경변수(.env 포함) > 이 파일 > 코드 기본값
+# 같은 항목을 환경변수로 지정했다면 이 파일을 고쳐도 바뀌지 않습니다.
+# 환경변수 이름은 app/common/config_schema.py에 있습니다.
+# API 키와 SECRET_KEY는 여기에 적지 말고 환경변수로만 지정하세요.
+
+[startup]                          # 재시작 필요
+region_key = "seoul"               # 배치 대상 지역: seoul 또는 national
+scheduler_enabled = true           # 월간 배치 예약
+csv_warmup_enabled = true          # 기동 후 CSV 사전 적재
+
+[batch]
+storage_mode = "csv"               # csv 또는 db
+db_writer = ""                     # db일 때 저장 함수의 import 경로
+log_lines = 120                    # 관리 화면에 표시할 최근 로그 줄 수
+
+[batch.schedule]                   # 매월 실행 일시(24시간, Asia/Seoul)
+day = 1
+hour = 1
+minute = 0
+
+[csv]
+refresh_interval_seconds = 5       # 새 배치 결과 확인 주기(최소 1초)
+ready_timeout_seconds = 120        # 첫 적재가 이보다 길면 안내 화면을 걷고 직접 읽음
+retry_after_seconds = 3            # 안내 화면의 재시도 간격
+diagnostics_enabled = true         # 요청별 진단 로그
+
+[screen]
+page_size = 20                     # 프로그램·시설·설계 후보 목록의 쪽당 건수
+export_row_limit = 50000           # 엑셀로 한 번에 내보낼 수 있는 행 수
+program_region_filter_mode = "fixed"    # fixed(서울 고정) 또는 selectable(시도 선택)
+facility_region_filter_mode = "fixed"
+
+[planning]
+facility_token_seconds = 7200      # 시설 선택 유효시간
+review_token_seconds = 3600        # AI 검토 결과 유효시간
+
+[ai]
+mode = ""                          # live 또는 dummy. 비우면 live
+provider = ""                      # 비우면 gemini
+model = ""                         # 비우면 gemini-3.1-flash-lite
+# timeout_seconds = 25             # 1~60초
+max_retries = 10                   # 0~10회
+max_output_tokens = 4096
+include_transit = false            # 대중교통 근거 포함. 첫 색인 적재가 느릴 수 있음
+region_cache_seconds = 86400       # 지역 분석 결과 재사용 시간
+region_cache_entries = 200
+
+[policy]                           # 주요 정책 목록을 읽어 오는 사이트
+name = "문화체육관광부 체육정책"
+base_url = "https://www.mcst.go.kr/site/s_policy/dept/"
+list_path = "deptList.jsp?pType=07"
+table_class = "board"
+cell_class = "tit_wrap"
+limit = 10
+timeout = 6
+cache_seconds = 900
+retry_seconds = 60
+max_bytes = 2000000
+user_agent = "SPORT-INSIGHT/1.0 (public policy listing reader)"

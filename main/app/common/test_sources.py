@@ -1,12 +1,12 @@
 """원본 이름이 한 곳에서만 정해지는지 확인한다."""
 from django.test import SimpleTestCase
 
-from . import sources
-from ..Batch import seoul_csv_batch
-from ..dashboard import models as dashboard
-from ..facilities import models as facilities
-from ..facilities import transit
-from ..programs import models as programs
+from app.common import sources
+from app.features.batch import seoul_csv_batch
+from app.features.usage import repository as dashboard
+from app.features.facilities import repository as facilities
+from app.features.facilities import transit
+from app.features.programs import repository as programs
 
 
 class SourceRegistryTests(SimpleTestCase):

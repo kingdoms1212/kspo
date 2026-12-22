@@ -2,9 +2,9 @@ from django.test import SimpleTestCase
 from html.parser import HTMLParser
 from unittest.mock import patch
 
-from .facilities.tests import facility
-from .programs.tests import program
-from .common.calculations import benefit_rate, calculate_budget, nearest_stop_minutes
+from app.features.facilities.tests import facility
+from app.features.programs.tests import program
+from app.common.calculations import benefit_rate, calculate_budget, nearest_stop_minutes
 
 REPORT = {'register_rows': 0, 'programs': 0, 'duplicates': 0, 'unlinked': 0,
           'facilities': 0, 'source': 'x.csv'}
@@ -34,18 +34,18 @@ class ShellParser(HTMLParser):
 
 class ShellTests(SimpleTestCase):
     def test_root_redirects_without_loading_data(self):
-        with patch('app.dashboard.views.dashboard_data') as loader:
+        with patch('app.features.dashboard.views.dashboard_data') as loader:
             response = self.client.get('/')
         self.assertRedirects(response, '/dashboard', fetch_redirect_response=False)
         loader.assert_not_called()
 
     def test_three_pages_navigation_and_focus_target(self):
-        with patch('app.dashboard.views.dashboard_data', return_value={}), \
-             patch('app.programs.views.filter_programs', return_value=[]), \
-             patch('app.facilities.views.models.facilities', return_value=[]), \
-             patch('app.facilities.views.models.load_report', return_value=FACILITY_REPORT), \
-             patch('app.programs.views.models.load_report', return_value=REPORT), \
-             patch('app.programs.views.models.programs', return_value=[]):
+        with patch('app.features.dashboard.views.dashboard_data', return_value={}), \
+             patch('app.features.programs.views.filter_programs', return_value=[]), \
+             patch('app.features.facilities.views.repository.facilities', return_value=[]), \
+             patch('app.features.facilities.views.repository.load_report', return_value=FACILITY_REPORT), \
+             patch('app.features.programs.views.repository.load_report', return_value=REPORT), \
+             patch('app.features.programs.views.repository.programs', return_value=[]):
             for route in ('/dashboard', '/programs', '/facilities'):
                 with self.subTest(route=route):
                     response = self.client.get(route)
@@ -64,9 +64,9 @@ class ShellTests(SimpleTestCase):
                     self.assertNotContains(response, '⚙ 설정')
 
     def test_program_table_can_receive_keyboard_focus(self):
-        with patch('app.programs.views.filter_programs', return_value=[]), \
-             patch('app.programs.views.models.programs', return_value=[]), \
-             patch('app.programs.views.models.load_report', return_value=REPORT):
+        with patch('app.features.programs.views.filter_programs', return_value=[]), \
+             patch('app.features.programs.views.repository.programs', return_value=[]), \
+             patch('app.features.programs.views.repository.load_report', return_value=REPORT):
             response = self.client.get('/programs')
         self.assertContains(response, 'tabindex="0" role="region" aria-label="프로그램 비교표 가로 스크롤"')
 
@@ -74,9 +74,9 @@ class ShellTests(SimpleTestCase):
 class DesignInteractionTests(SimpleTestCase):
     def test_program_pagination_keeps_results_and_export_filters(self):
         rows = [program(id=str(i), name=f'테스트 강좌 {i:02}') for i in range(23)]
-        with patch('app.programs.views.filter_programs', return_value=rows), \
-             patch('app.programs.views.models.programs', return_value=rows), \
-             patch('app.programs.views.models.load_report', return_value=REPORT):
+        with patch('app.features.programs.views.filter_programs', return_value=rows), \
+             patch('app.features.programs.views.repository.programs', return_value=rows), \
+             patch('app.features.programs.views.repository.load_report', return_value=REPORT):
             response = self.client.get('/programs', {'region': '서울', 'sport': '수영',
                                                      'target': '성인', 'sort': 'name', 'page': 2})
         self.assertEqual(response.status_code, 200)
@@ -94,9 +94,9 @@ class DesignInteractionTests(SimpleTestCase):
     def test_facility_page_and_selection_preserve_filter_and_escape_text(self):
         rows = [facility(id=f'facility-{i}', name=f'테스트 시설 {i}',
                          address='<script>test</script>') for i in range(23)]
-        with patch('app.facilities.views.models.facilities', return_value=rows), \
-             patch('app.facilities.views.models.load_report', return_value=FACILITY_REPORT), \
-             patch('app.facilities.views.facility_transit', return_value=None):
+        with patch('app.features.facilities.views.repository.facilities', return_value=rows), \
+             patch('app.features.facilities.views.repository.load_report', return_value=FACILITY_REPORT), \
+             patch('app.features.facilities.views.facility_transit', return_value=None):
             response = self.client.get('/facilities', {'region': '서울특별시', 'query': '테스트',
                                                        'facilityId': 'facility-22', 'page': 2})
         self.assertEqual(response.context['selected'].id, 'facility-22')

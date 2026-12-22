@@ -7,9 +7,14 @@ from zipfile import ZipFile
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from app.Batch.data_refresh import refresh_region_data
-from app.Batch.regional_csv_batch import SOURCE_SPECS
 from app.common.regions import get_region_profile
+from app.common.sources import SOURCE_SPECS
+from app.features.batch.data_refresh import CSV_MODE, get_storage_mode, refresh_region_data
+from app.features.batch.files import DEFAULT_DATA_DIR
+
+ARCHIVE_NAME = 'origin.zip'
+ARCHIVE_FOLDER = 'origin'
+COPY_BUFFER_BYTES = 1024 * 1024
 
 
 def unpack_sources(archive_path, data_dir, *, overwrite=False):
@@ -27,7 +32,7 @@ def unpack_sources(archive_path, data_dir, *, overwrite=False):
         members = {}
         for spec in needed:
             matches = [item for item in archive.infolist()
-                       if item.filename in (spec.filename, f'origin/{spec.filename}')]
+                       if item.filename in (spec.filename, f'{ARCHIVE_FOLDER}/{spec.filename}')]
             if len(matches) != 1 or matches[0].file_size == 0:
                 raise CommandError(f'압축파일의 원본 CSV가 없거나 중복/빈 파일입니다: {spec.filename}')
             members[spec.filename] = matches[0]
@@ -37,7 +42,7 @@ def unpack_sources(archive_path, data_dir, *, overwrite=False):
             part = target.with_suffix('.csv.unpack.part')
             try:
                 with archive.open(member) as source, part.open('wb') as output:
-                    shutil.copyfileobj(source, output, length=1024 * 1024)
+                    shutil.copyfileobj(source, output, length=COPY_BUFFER_BYTES)
                 os.replace(part, target)
             finally:
                 part.unlink(missing_ok=True)
@@ -52,9 +57,9 @@ class Command(BaseCommand):
                             help='기존 원본 CSV도 ZIP 내용으로 교체합니다.')
 
     def handle(self, *args, **options):
-        data_dir = settings.BASE_DIR.parent / 'data'
-        archive = data_dir / 'origin.zip'
-        if settings.BATCH_STORAGE_MODE != 'csv':
+        data_dir = DEFAULT_DATA_DIR
+        archive = data_dir / ARCHIVE_NAME
+        if get_storage_mode() != CSV_MODE:
             raise CommandError('Render CSV 빌드는 BATCH_STORAGE_MODE=csv가 필요합니다.')
         extracted = unpack_sources(archive, data_dir, overwrite=options['force_extract'])
         for spec in SOURCE_SPECS:

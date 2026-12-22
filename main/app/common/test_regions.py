@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from .regions import get_region_profile
+from app.common.regions import get_region_profile
 
 
 class RegionProfileTests(TestCase):

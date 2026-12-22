@@ -10,49 +10,27 @@ CSV 스냅샷을 직접 읽으며, 도메인 데이터는 Django ORM 모델에 �
 ```text
 main/
   main/                     Django 설정, 프로젝트 URL
+  config/app.toml           실행 중 바꿀 수 있는 서비스 설정
   app/
-    dashboard/              지역별 활용정보·종목 이용현황
-      models.py             CSV 데이터 접근
-      services.py           집계·차트 정렬
-      views.py              요청 처리와 템플릿 렌더링
-      urls.py               /dashboard
-      tests.py
-    programs/               프로그램 조회·비교·엑셀 내보내기
-      models.py
-      services.py
-      views.py
-      urls.py               /programs, /export/programs.xlsx
-      tests.py
-    facilities/             시설 조회·선택·엑셀 내보내기
-      models.py
-      services.py
-      views.py
-      urls.py               /facilities, /export/facilities.xlsx
-      tests.py
-    common/
-      data.py               CSV 읽기와 값 정규화
-      exports.py            Excel(.xlsx) 응답·헤더 서식·문자열 보존
-      calculations.py       예산·수혜율·도보시간 순수 계산
-    urls.py                 세 모듈 URL 조합
-    models.py               기존 import 호환 계층
-    services.py             기존 import 호환 계층
-    views.py                기존 import 호환 계층
-    tests.py                공통 레이아웃·기존 동작 통합 테스트
-  templates/
-    dashboard/index.html
-    programs/index.html
-    facilities/index.html
-    base.html               공통 레이아웃
-    components/             아이콘·출처 상태·페이지 이동
-  static/                   공통 CSS
+    framework/              업무를 모르는 실행 기반 (config, datafiles, runtime, web, utils)
+    common/                 여러 기능이 함께 쓰는 지역·원본 파일·차트 규칙
+    features/               기능별 repository / services / views / urls / tests
+      dashboard/ usage/ planning/ programs/ facilities/
+      ai_review/ batch/ policies/ overview/
+    bootstrap.py            기능을 framework에 연결
+    urls.py                 기능별 URL 조합
+  templates/                base.html 공통 틀과 기능별 템플릿
+  static/                   CSS와 JavaScript
 ```
 
-세 기능은 하나의 Django 앱 `app` 안의 Python 패키지다. 별도 `INSTALLED_APPS` 등록이나
-DB 마이그레이션은 필요 없다. Model은 데이터 접근, Service는 필터·정렬·계산,
+각 폴더의 책임과 의존 규칙은 [패키지 구성 문서](../docs/package-structure.md)에 있다.
+
+각 기능은 하나의 Django 앱 `app` 안의 Python 패키지다. 별도 `INSTALLED_APPS` 등록이나
+DB 마이그레이션은 필요 없다. Repository는 데이터 접근, Service는 필터·정렬·계산,
 Controller(Django view)는 요청·페이지 이동·응답, Template은 화면 표시를 담당한다.
 
-새 코드는 소유 모듈에서 직접 import한다. 예: `app.programs.services.filter_programs`.
-공통 호환 파일에 로직을 추가하지 않는다. 테스트 mock도 함수가 사용되는 모듈을 대상으로 한다.
+새 코드는 소유 모듈에서 직접 import한다. 예: `app.features.programs.services.filter_programs`.
+테스트 mock도 함수가 사용되는 모듈을 대상으로 한다.
 
 ## 검토 및 변경
 
@@ -90,11 +68,11 @@ config\Scripts\python.exe main\manage.py check
 config\Scripts\python.exe main\manage.py makemigrations --check --dry-run
 ```
 
-모듈만 검사하려면 `test app.programs`처럼 지정한다.
+모듈만 검사하려면 `test app.features.programs`처럼 지정한다.
 
 ## 지역 CSV 배치와 자동 캐시 갱신
 
-웹서비스 시작 시 `app/Batch/regional_csv_batch.py`를 실행하고, 서버가 실행
+웹서비스 시작 시 `app/features/batch/regional_csv_batch.py`를 실행하고, 서버가 실행
 중이면 APScheduler가 매월 1일 01:00(Asia/Seoul)에 같은 배치를 실행한다. 기본 지역은
 서울이며, 배치는 지역 CSV 네 개를 교체한 뒤 `batch_manifest.json`의 세대를
 갱신한다. 각 웹 프로세스는 작은 manifest 변경만 확인하고, 세대가 바뀐 경우
@@ -102,18 +80,18 @@ config\Scripts\python.exe main\manage.py makemigrations --check --dry-run
 새 파일은 `.part` 준비본에서 전수 검증한 후 최종 파일로 교체하며,
 직전 파일을 `*_temp.csv`로 별도 보관하지 않는다.
 
-배치 범위는 `main/settings.py`의 `BATCH_REGION_KEY`, 실행 일자와 시각은
-`BATCH_SCHEDULE`에서 변경한다. 현재 지원 프로필은 `seoul`, `national`이다.
-프로그램, 시설, 교통 화면의 입력 파일은 같은 파일의 `DATA_FILES`에서 관리한다.
+배치 범위는 `config/app.toml`의 `[startup] region_key`(재시작 필요), 실행 일자와 시각은
+`[batch.schedule]`(저장하면 바로 반영)에서 변경한다. 현재 지원 프로필은 `seoul`, `national`이다.
+프로그램, 시설, 교통 화면의 입력 파일은 `main/settings.py`의 `DATA_FILES`에서 관리한다.
 대시보드의 서울 전용 조회 로직은 이번 지역 배치 모듈화 범위에서 변경하지 않았다.
 개발 서버 자동 재로더의 실제 서버 프로세스에서만 스케줄러가 한 번 시작된다.
 서버가 종료되어 있으면 예약 실행도 동작하지 않지만, 다음 서버 시작 시 시작
 배치가 최신 CSV를 다시 생성한다.
 
-배치 반영 방식은 환경변수 `BATCH_STORAGE_MODE`로 선택하며 기본값은 `csv`다.
+배치 반영 방식은 `[batch] storage_mode` 또는 환경변수 `BATCH_STORAGE_MODE`로 선택하며 기본값은 `csv`다.
 추후 DB 모델이 확정되면 값을 `db`로 바꾸고 `BATCH_DB_WRITER`에 DB 저장 함수의
 Django import 경로를 지정한다. 예약 실행, 서버 시작 실행, 수동 실행은 모두
-`app/Batch/data_refresh.py`를 통하므로 저장 방식이 바뀌어도 각 실행 코드는
+`app/features/batch/data_refresh.py`를 통하므로 저장 방식이 바뀌어도 각 실행 코드는
 수정하지 않는다. DB 저장 함수는 지역 프로필, 원본·출력 경로, 파일 명세,
 진행률 콜백을 받아야 한다. 아직 DB 모델과 저장 함수는 없으므로 지금 `db`만
 선택하면 잘못 실행되는 대신 필요한 설정을 알려주는 오류가 발생한다.
@@ -144,7 +122,7 @@ CSV 정제 규칙과 배치 실행 구조는 DB 저장 함수에서도 재사용
 명령줄로 직접 돌릴 때는 패키지 모듈로 실행한다(상대 import를 쓴다).
 
 ```powershell
-config\Scripts\python.exe -m app.Batch.seoul_csv_batch
+config\Scripts\python.exe -m app.features.batch.seoul_csv_batch
 ```
 
 ## 프로그램 설계 (2026-09-16)
@@ -152,8 +130,9 @@ config\Scripts\python.exe -m app.Batch.seoul_csv_batch
 좌측 메뉴는 **프로그램 설계 / 프로그램 현황 / 시설 현황**으로 유지한다. 좁은 화면에서도 좌측에 남는다.
 기존 Django 템플릿·HTMX를 사용하며 추가 라이브러리는 필요하지 않다.
 
-- `app/dashboard/planning.py`: 지역 별칭, 명시적 종목-시설유형 대응, 입력 검증과 서명된 시설 선택값.
-- `app/dashboard/plan_views.py`: 시설 후보(20개씩), 시설 상세·교통 조회, 저장 없는 계획서 응답.
+- `app/features/planning/forms.py`: 입력 검증.
+- `app/features/planning/matching.py`: 명시적 종목-시설유형 대응과 서명된 시설 선택값.
+- `app/features/planning/views.py`: 시설 후보(20개씩), 시설 상세·교통 조회, 저장 없는 계획서 응답.
 - `templates/dashboard/_planner.html`, `_plan_detail.html`, `_plan_result.html`: 단계별 설계·상세·결과 화면.
 - `static/program-planner.js`, `program-planner.css`: 키오스크 스타일 입력 흐름, 재선택, 결과 팝업·인쇄.
 - `static/dashboard-region-map.js`: 시도·시군구 클릭과 선택창 변경을 실제 조회에 연결. HTMX 교체 후에도 동작.

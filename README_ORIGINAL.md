@@ -212,26 +212,26 @@ Hi스포링은 **Django 백엔드를 중심으로 사용자 화면, CSV 기반 �
 kspo/
 ├─ main/
 │  ├─ main/                      # Django 설정·URL·WSGI/ASGI
+│  ├─ config/app.toml            # 실행 중 바꿀 수 있는 서비스 설정
 │  ├─ app/
-│  │  ├─ dashboard/              # 지역 집계·프로그램 설계·후보 선정
-│  │  ├─ programs/               # 강좌 검색·비교·Excel
-│  │  ├─ facilities/             # 시설 조회·교통 연결
-│  │  ├─ planning/               # 계획서 구성·서명·복원
-│  │  ├─ ai_review/
-│  │  │  ├─ contracts.py         # 공통 요청·응답·공급자 계약
-│  │  │  ├─ factory.py           # 공급자 선택
-│  │  │  ├─ errors.py            # 공통 오류 코드
-│  │  │  ├─ services.py          # 프로그램 검토
-│  │  │  ├─ region_service.py    # 지역 분석·파일 캐시
-│  │  │  ├─ prompts.py           # 분석 지침
-│  │  │  ├─ schemas.py           # 응답 검증·점수 처리
-│  │  │  └─ providers/           # Gemini·더미 어댑터
-│  │  ├─ common/                # CSV·캐시·내보내기 공통 처리
-│  │  ├─ shared/                # 지역 선택 정책
-│  │  ├─ runtime/               # 사전 적재·준비 상태·갱신 감시
-│  │  ├─ Batch/                 # 지역 CSV 배치
-│  │  ├─ policies/              # 정책 목록
-│  │  └─ overview/              # 프로젝트 개요
+│  │  ├─ framework/              # 업무를 모르는 실행 기반
+│  │  │  ├─ config/              # 설정 읽기·변경 감지
+│  │  │  ├─ datafiles/           # CSV 읽기·세대 감지·캐시
+│  │  │  ├─ runtime/             # 사전 적재·준비 상태·진단
+│  │  │  ├─ web/                 # Excel·부분 렌더링·크롤링·정적 파일
+│  │  │  └─ utils/               # 날짜·파일·숫자·행·문자열 유틸
+│  │  ├─ common/                 # 여러 기능이 쓰는 지역·원본·차트 규칙
+│  │  ├─ features/
+│  │  │  ├─ dashboard/           # 지역 현황 화면
+│  │  │  ├─ usage/               # 이용현황 자료·집계
+│  │  │  ├─ planning/            # 프로그램 설계·계획서 서명·복원
+│  │  │  ├─ programs/            # 강좌 검색·비교·Excel
+│  │  │  ├─ facilities/          # 시설 조회·교통 연결
+│  │  │  ├─ ai_review/           # AI 계약·공급자·검토·지역 분석
+│  │  │  ├─ batch/               # 지역 CSV 배치
+│  │  │  ├─ policies/            # 정책 목록
+│  │  │  └─ overview/            # 프로젝트 개요
+│  │  └─ bootstrap.py            # 기능을 framework에 연결
 │  ├─ templates/                # Django 템플릿
 │  ├─ static/                   # CSS·JS·지도·로컬 라이브러리
 │  ├─ .ai-cache/                # 지역 AI 캐시, Git 제외
@@ -704,9 +704,9 @@ AI_REVIEW_INCLUDE_TRANSIT=false
 
 - [프로젝트 개요 템플릿](main/templates/overview/index.html)
 
-- [AI 공통 계약](main/app/ai_review/contracts.py) · [공급자 팩토리](main/app/ai_review/factory.py)
+- [AI 공통 계약](main/app/features/ai_review/contracts.py) · [공급자 팩토리](main/app/features/ai_review/factory.py)
 
-- [지역 배치](main/app/Batch/regional_csv_batch.py) · [Gunicorn 설정](gunicorn.conf.py)
+- [지역 배치](main/app/features/batch/regional_csv_batch.py) · [Gunicorn 설정](gunicorn.conf.py)
 
 - [라이브러리 선언](main/requirements.txt) · [Render 배포 안내](docs/RENDER-DEPLOYMENT.md)
 
