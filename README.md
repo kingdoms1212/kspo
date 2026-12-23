@@ -19,7 +19,8 @@
 <p align="center">
 <a href="README_ORIGINAL.md"><strong>📄 기존 README(팀 제출 원본)</strong></a> ·
 <a href="docs/ai-provider-guide.md"><strong>🤖 AI 공급자 구조</strong></a> ·
-<a href="docs/RENDER-DEPLOYMENT.md"><strong>🚀 Render 배포 안내</strong></a>
+<a href="docs/RENDER-DEPLOYMENT.md"><strong>🚀 Render 배포 안내</strong></a> ·
+<a href="https://kingdoms1212.tistory.com/category/%ED%94%84%EB%A1%9C%EC%A0%9D%ED%8A%B8/%5BKSPO%5D%20%EA%B5%AD%EB%AF%BC%EC%B2%B4%EC%9C%A1%EC%A7%84%ED%9D%A5%EA%B3%B5%EB%8B%A8%20%EA%B3%B5%EA%B3%B5%EB%8D%B0%EC%9D%B4%ED%84%B0"><strong>📝 개발 기록(블로그)</strong></a>
 </p>
 
 > 국민체육진흥공단 공공데이터 경진대회 · 팀 설홍길(3명) · 2026.09.11 ~ 2026.09.25
